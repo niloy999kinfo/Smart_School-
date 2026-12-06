@@ -28,16 +28,16 @@
   /* ======================= ✏️ আপনাকে শুধু এই অংশ বদলাতে হবে ======================= */
   const CONFIG = {
     // Google Cloud Console থেকে পাওয়া OAuth Client ID (Web application)
-    CLIENT_ID: '902989341067-q4a16fqe4eao64bn90dhd47b3legqkcv.apps.googleusercontent.com',
+    CLIENT_ID: '844146152814-eonsr9nage9ajif2dojdviultqmkbafn.apps.googleusercontent.com',
 
     // শুধু এই ইমেইল(গুলো) দিয়ে লগইন করা যাবে (ছোট হাতের অক্ষরে লিখুন, কমা দিয়ে আলাদা করুন)।
     // নতুন ইমেইল যোগ করতে নিচের লাইনের শেষে , দিয়ে নতুন ইমেইল বসান। যেমন:
     // ALLOWED_EMAILS: ['niloyghs2027@gmail.com', 'teacher1@gmail.com', 'teacher2@gmail.com'],
-    ALLOWED_EMAILS: ['niloy999k.info@gmail.com','niloyghs2027@gmail.com','niloyb.info@gmail.com'],
+    ALLOWED_EMAILS: ['niloyghs2027@gmail.com','niloyb.info@gmail.com'],
 
     // ডাটার মালিক (এই অ্যাকাউন্টের Google Drive-এ শেয়ার্ড ফোল্ডার থাকবে)। ফাঁকা রাখলে ALLOWED_EMAILS-এর প্রথম ইমেইলই মালিক।
     // নতুন সেটআপে সবার আগে মালিককে একবার লগইন করতে হবে — তখনই বাকিদের সাথে ফোল্ডার শেয়ার হয়।
-    OWNER_EMAIL: 'niloy999k.info@gmail.com',
+    OWNER_EMAIL: '',
 
     // মালিকের Drive-এ যে নামে শেয়ার্ড ফোল্ডার তৈরি হবে (বদলাবেন না — বদলালে নতুন ফোল্ডার তৈরি হবে)
     SHARED_FOLDER_NAME: 'SmartSchoolERP_SharedData',

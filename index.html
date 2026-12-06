@@ -803,6 +803,23 @@
   </style>
 </head>
 <body class="min-h-screen flex flex-col">
+  <!-- বুট-কভার: অ্যাপ প্রস্তুত না হওয়া পর্যন্ত ড্যাশবোর্ড ঢাকা থাকে (রিলোডে ড্যাশবোর্ড ঝলকে দেখা যাওয়া বন্ধ)।
+       z-index লগইন/প্রোডাক্ট-কি পেজের (২১৪৭৪৮৩০০০+) নিচে, তাই সেগুলো কভারের ওপরেই আসে। App.init শেষ হলে app.js এটি সরায়। -->
+  <div id="boot-cover" role="status" aria-live="polite" style="position:fixed;inset:0;z-index:2147482500;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;text-align:center;background:var(--th-topbar,#0b2830);color:#e8f1f3;font-family:'Noto Sans Bengali','Hind Siliguri',sans-serif">
+    <style>@keyframes bootspin{to{transform:rotate(360deg)}}@media print{#boot-cover{display:none!important}}@media (prefers-reduced-motion:reduce){#boot-cover .boot-spin{animation-duration:3s!important}}</style>
+    <div class="boot-spin" aria-hidden="true" style="width:42px;height:42px;border-radius:50%;border:4px solid rgba(255,255,255,.22);border-top-color:#e0b04a;animation:bootspin .9s linear infinite"></div>
+    <div id="boot-msg" style="font-weight:700;font-size:15px">লোড হচ্ছে…</div>
+    <button id="boot-retry" type="button" hidden onclick="location.reload()" style="padding:9px 18px;border-radius:12px;border:1.5px solid rgba(255,255,255,.45);background:transparent;color:#fff;font-weight:700;font-size:13px;cursor:pointer">আবার লোড করুন</button>
+  </div>
+  <script>
+    /* ধীর ইন্টারনেটে ২০ সেকেন্ডের পরেও অ্যাপ না খুললে কভারে বার্তা ও রিলোড বোতাম দেখানো (কভার সরানো হয় না, ড্যাশবোর্ড ফাঁস হয় না) */
+    setTimeout(function () {
+      var m = document.getElementById('boot-msg'), r = document.getElementById('boot-retry');
+      if (!m || !r) return;
+      m.textContent = 'ইন্টারনেট ধীর বা ফাইল লোড হচ্ছে না। একটু অপেক্ষা করুন, নয়তো আবার লোড করুন।';
+      r.hidden = false;
+    }, 20000);
+  </script>
   <noscript><div style="padding:24px;font:700 16px sans-serif;color:#be123c">এই অ্যাপ চালাতে ব্রাউজারে JavaScript চালু থাকতে হবে।</div></noscript>
 
   <!-- ==================== TOP ROYAL GRADIENT HEADER ==================== -->

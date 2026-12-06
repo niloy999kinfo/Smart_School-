@@ -7138,6 +7138,26 @@ Object.assign(App, {
   document.addEventListener('DOMContentLoaded', () => App.initColorThemes());
 })();
 
+
+/* ==================== বুট-কভার সরানো ====================
+ * index.html-এর #boot-cover অ্যাপ প্রস্তুত না হওয়া পর্যন্ত ড্যাশবোর্ড ঢেকে রাখে। secure-login.js তার নিজের App.init-এ
+ * এই (মোড়ানো) init-কেই মূল হিসেবে ডাকে, তাই লোকাল-সেশন রিস্টোর ও নতুন লগইন, দুই পথেই init শেষে কভার সরে।
+ * লগইন/প্রোডাক্ট-কি পেজ কভারের ওপরে আসে (বেশি z-index)। init ব্যর্থ হলেও কভার সরে, যাতে ত্রুটির বার্তা দেখা যায়। */
+(function () {
+  const origInit = App.init;
+  App.hideBootCover = function () {
+    const c = document.getElementById('boot-cover');
+    if (!c) return;
+    c.style.transition = 'opacity .18s ease';
+    c.style.opacity = '0';
+    setTimeout(() => { if (c.parentNode) c.remove(); }, 220);
+  };
+  App.init = async function () {
+    try { return await origInit.apply(this, arguments); }
+    finally { App.hideBootCover(); }
+  };
+})();
+
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape') { App.closeMarksheetPreview(); App.closeQuickMarkModal(); }
 });
