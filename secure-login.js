@@ -28,16 +28,16 @@
   /* ======================= ✏️ আপনাকে শুধু এই অংশ বদলাতে হবে ======================= */
   const CONFIG = {
     // Google Cloud Console থেকে পাওয়া OAuth Client ID (Web application)
-    CLIENT_ID: '902989341067-q4a16fqe4eao64bn90dhd47b3legqkcv.apps.googleusercontent.com',
+    CLIENT_ID: '844146152814-eonsr9nage9ajif2dojdviultqmkbafn.apps.googleusercontent.com',
 
     // শুধু এই ইমেইল(গুলো) দিয়ে লগইন করা যাবে (ছোট হাতের অক্ষরে লিখুন, কমা দিয়ে আলাদা করুন)।
     // নতুন ইমেইল যোগ করতে নিচের লাইনের শেষে , দিয়ে নতুন ইমেইল বসান। যেমন:
     // ALLOWED_EMAILS: ['niloyghs2027@gmail.com', 'teacher1@gmail.com', 'teacher2@gmail.com'],
-    ALLOWED_EMAILS: ['niloy999k.info@gmail.com','niloyghs2027@gmail.com','niloyb.info@gmail.com'],
+    ALLOWED_EMAILS: ['niloyghs2027@gmail.com','niloyb.info@gmail.com'],
 
     // ডাটার মালিক (এই অ্যাকাউন্টের Google Drive-এ শেয়ার্ড ফোল্ডার থাকবে)। ফাঁকা রাখলে ALLOWED_EMAILS-এর প্রথম ইমেইলই মালিক।
     // নতুন সেটআপে সবার আগে মালিককে একবার লগইন করতে হবে — তখনই বাকিদের সাথে ফোল্ডার শেয়ার হয়।
-    OWNER_EMAIL: 'niloy999k.info@gmail.com',
+    OWNER_EMAIL: '',
 
     // মালিকের Drive-এ যে নামে শেয়ার্ড ফোল্ডার তৈরি হবে (বদলাবেন না — বদলালে নতুন ফোল্ডার তৈরি হবে)
     SHARED_FOLDER_NAME: 'SmartSchoolERP_SharedData',
@@ -97,9 +97,9 @@
   const FOLDER_MIME = 'application/vnd.google-apps.folder';
   const LEGACY_FILE = 'school_erp_backup.json';           // v1 এর একক ব্যাকআপ ফাইল (পুরোনো ডাটা আনার জন্য)
   const FILE_PREFIX = 'serp_v2_';
-  const DATA_STORES = ['students', 'subjects', 'attendance', 'marks', 'qrattendance', 'fees', 'users', 'auditlog'];   // ধাপ ১: users (ভূমিকা/অনুমতি), auditlog (পরিবর্তন লগ)
+  const DATA_STORES = ['students', 'subjects', 'attendance', 'marks', 'qrattendance', 'fees', 'users', 'auditlog', 'gatelog'];   // ধাপ ১: users (ভূমিকা/অনুমতি), auditlog (পরিবর্তন লগ); ধাপ ২: gatelog (গেট হাজিরা)
   const ALL_STORES = ['settings'].concat(DATA_STORES);
-  const KEYPATH = { settings: 'id', students: 'recordId', subjects: 'id', attendance: 'id', marks: 'id', qrattendance: 'id', fees: 'id', users: 'email', auditlog: 'id' };
+  const KEYPATH = { settings: 'id', students: 'recordId', subjects: 'id', attendance: 'id', marks: 'id', qrattendance: 'id', fees: 'id', users: 'email', auditlog: 'id', gatelog: 'id' };
   const TOMB_KEEP_MS = 90 * 24 * 3600 * 1000;
   const LS = { dirty: 'serp_sync_dirty_v2', mtime: 'serp_sync_mtime_v2', last: 'serp_sync_last_time', tomb: 'serp_tomb_v2', theme: 'serp_theme', sess: 'serp_sess_v1', act: 'serp_act_v1', gate: 'serp_gate_lock', credit: 'serp_credit_off', folder: 'serp_folder_v3', migrated: 'serp_migrated_v3', daily: 'serp_daily_bk_day', dailyAt: 'serp_daily_bk_at' };
 

@@ -11,7 +11,7 @@
 const __NK2 = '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';
 
 const DB_NAME = 'SchoolERP_BD_v5';
-const DB_VERSION = 4;   // ধাপ ১: ৩ থেকে ৪ (users, auditlog স্টোর যোগ)
+const DB_VERSION = 5;   // ধাপ ১: ৩ থেকে ৪ (users, auditlog); ধাপ ২: ৪ থেকে ৫ (gatelog)
 
 class LocalDB {
   constructor() {
@@ -32,6 +32,7 @@ class LocalDB {
         if (!db.objectStoreNames.contains('fees')) db.createObjectStore('fees', { keyPath: 'id' });
         if (!db.objectStoreNames.contains('users')) db.createObjectStore('users', { keyPath: 'email' });        // ধাপ ১: Gmail-ভিত্তিক ভূমিকা ও অনুমতি
         if (!db.objectStoreNames.contains('auditlog')) db.createObjectStore('auditlog', { keyPath: 'id' });    // ধাপ ১: পরিবর্তনের লগ
+        if (!db.objectStoreNames.contains('gatelog')) db.createObjectStore('gatelog', { keyPath: 'id' });      // ধাপ ২: গেট হাজিরা (এক রেকর্ড = এক তারিখ + এক শিক্ষার্থী; id '__config__' = গেটের সময়/নিয়ম)
       };
       req.onsuccess = (e) => {
         this.db = e.target.result;
@@ -4724,7 +4725,8 @@ Object.assign(App, {
       qrattendance: await this.db.getAll('qrattendance'),
       fees: await this.db.getAll('fees'),
       users: await this.db.getAll('users'),          // ধাপ ১
-      auditlog: await this.db.getAll('auditlog')     // ধাপ ১
+      auditlog: await this.db.getAll('auditlog'),    // ধাপ ১
+      gatelog: await this.db.getAll('gatelog')       // ধাপ ২
     };
   },
 
@@ -4785,6 +4787,10 @@ Object.assign(App, {
         if (Array.isArray(data.fees)) {
           await this.db.clear('fees');
           await this.db.bulkPut('fees', data.fees);
+        }
+        if (Array.isArray(data.gatelog)) {                         // ধাপ ২: গেট হাজিরা (পুরোনো ব্যাকআপে এই কী না থাকলে ছোঁয়া হয় না)
+          await this.db.clear('gatelog');
+          await this.db.bulkPut('gatelog', data.gatelog);
         }
         // ধাপ ১: ভূমিকা ও লগ — রিস্টোর এগুলো মুছে না, শুধু যোগ/হালনাগাদ করে (কারও অ্যাক্সেস বা লগ যেন হারিয়ে না যায়)।
         // ভূমিকা পুনঃস্থাপন শুধু অ্যাডমিন করতে পারেন।
@@ -6244,7 +6250,8 @@ Object.assign(App, {
     { id: 'agecalc', name: 'বয়স হিসাব', edit: true },
     { id: 'certificates', name: 'সনদ / টিসি' },
     { id: 'fees', name: 'ফি রসিদ (সনদ ট্যাবের ভেতরে)', edit: true },
-    { id: 'qratt', name: 'QR হাজিরা (পরীক্ষা)', edit: true }
+    { id: 'qratt', name: 'QR হাজিরা (পরীক্ষা)', edit: true },
+    { id: 'gate', name: 'গেট হাজিরা (স্কুলে প্রবেশ/বের)', edit: true }
   ];
   const TAB_IDS = MODS.filter(m => m.id !== 'fees').map(m => m.id);
   const GLOBAL_PERMS = [
@@ -6269,7 +6276,7 @@ Object.assign(App, {
   const ROLE_DEFAULTS = {
     classteacher: ['view:dashboard', 'view:attendance', 'edit:attendance', 'view:subjects', 'edit:subjects', 'print'],
     subjectteacher: ['view:dashboard', 'view:subjects', 'edit:subjects', 'print'],
-    gateman: [],
+    gateman: ['view:gate', 'edit:gate'],
     pending: []
   };
   // সরাসরি (কনসোল থেকে) DB-তে লিখলে কোন স্টোরের জন্য কোন সম্পাদনার অনুমতি লাগে
@@ -6279,9 +6286,10 @@ Object.assign(App, {
     subjects: ['subjectConfig', 'edit:subjects'],
     attendance: ['edit:attendance'],
     fees: ['edit:fees'],
-    qrattendance: ['edit:qratt']
+    qrattendance: ['edit:qratt'],
+    gatelog: ['edit:gate']
   };
-  const STORE_LABELS = { students: 'শিক্ষার্থী', marks: 'নম্বর', attendance: 'হাজিরা', subjects: 'বিষয়', fees: 'ফি', qrattendance: 'QR হাজিরা', settings: 'সেটিংস', users: 'ব্যবহারকারী', auditlog: 'লগ' };
+  const STORE_LABELS = { students: 'শিক্ষার্থী', marks: 'নম্বর', attendance: 'হাজিরা', subjects: 'বিষয়', fees: 'ফি', qrattendance: 'QR হাজিরা', gatelog: 'গেট হাজিরা', settings: 'সেটিংস', users: 'ব্যবহারকারী', auditlog: 'লগ' };
   const AUDIT_MAX = 3000;
   const AUDIT_DAYS = 90;
   const groupsFor = (cls) => ['6', '7', '8'].includes(String(cls)) ? ['General'] : ['Science', 'Humanities', 'Business Studies'];
@@ -6426,6 +6434,12 @@ Object.assign(App, {
         if (this._auditWriting || (ctx && ctx.method === 'importFullBackup' && this.isAdmin())) return;
         throw denied('পরিবর্তন লগ সরাসরি বদলানো যায় না।');
       }
+      if (store === 'gatelog') {                                             // ধাপ ২: গেটের সময়/নিয়মের রেকর্ড ('__config__') শুধু settings (বা রিস্টোর) অনুমতিতে
+        const ids = op === 'bulkPut' ? (arg || []).map(x => x && x.id) : op === 'delete' ? [arg] : [arg && arg.id];
+        if (op === 'clear' || ids.includes('__config__')) {
+          if (!(this.can('settings') || this.can('restore'))) throw denied('গেটের সময় ও নিয়ম শুধু অ্যাডমিন বদলাতে পারেন।');
+        }
+      }
       if (store === 'settings') return;                                      // শিক্ষাবর্ষ/থিম ইত্যাদি ডিভাইস-পছন্দ; প্রোফাইল বদল মেথড-স্তরে আটকানো
       if (this._isScoped()) {
         if (store === 'marks') {
@@ -6550,7 +6564,7 @@ Object.assign(App, {
       if (!on) { if (w) w.remove(); return; }
       const role = this.currentRole();
       const msg = role === 'gateman'
-        ? 'গেটম্যান: গেট স্ক্যান পেজ পরবর্তী ধাপে যুক্ত হবে। এখন এই অ্যাকাউন্টে কোনো মডিউল চালু নেই।'
+        ? 'এই অ্যাকাউন্টে গেট হাজিরার অনুমতি দেওয়া নেই। অ্যাডমিনের সাথে যোগাযোগ করুন।'
         : role === 'pending'
           ? 'আপনার Gmail অ্যাকাউন্টে এখনো কোনো ভূমিকা দেওয়া হয়নি। অ্যাডমিনের অনুমোদনের জন্য অপেক্ষা করুন।'
           : 'আপনার জন্য এখন কোনো মডিউল চালু নেই। অ্যাডমিনের সাথে যোগাযোগ করুন।';
@@ -7138,6 +7152,536 @@ Object.assign(App, {
   document.addEventListener('DOMContentLoaded', () => App.initColorThemes());
 })();
 
+
+/* ==================== MODULE 14: গেট হাজিরা — স্কুলে প্রবেশ ও বের হওয়া (আইডি কার্ডের QR স্ক্যান) ====================
+ * - ১১ নম্বর মডিউল (পরীক্ষার QR হাজিরা) অপরিবর্তিত। এখান থেকে শুধু তার লাইব্রেরি-লোডার, বিপ, UID-চেনা ও সময়ের হেল্পার ব্যবহার হয়;
+ *   ক্যামেরা-লুপ গেটের নিজস্ব ঘরের (gate-*) সাথে বাঁধা আলাদা কপি।
+ * - ডাটা আলাদা `gatelog` স্টোরে: এক রেকর্ড = এক তারিখ + এক শিক্ষার্থী (id = শিক্ষাবর্ষ_তারিখ_UID)।
+ *   id '__config__' রেকর্ডে স্কুলের সময়/নিয়ম থাকে (সব ডিভাইসে সিঙ্ক হয়, গেটম্যানের ফোনেও আসে)।
+ * - ৪ নম্বর হাজিরা গ্রিডে গেটের ডাটা শুধু ফাঁকা ঘরে বসে (শিক্ষকের হাতে-দেওয়া মান সবসময় অগ্রাধিকার পায়);
+ *   এজন্য loadAttendanceGrid / saveAttendanceGrid / getStudentYearlyAttendance বাইরে থেকে মোড়ানো — ভেতরের কোড বদলানো হয়নি।
+ */
+(function () {
+  'use strict';
+  const byId = (id) => document.getElementById(id);
+  const CFG_ID = '__config__';
+  const DEF = { start: '10:00', lateAfter: '10:15', end: '16:00', earlyLeave: 'P', gapMin: 2, mode: 'inout' };
+  const colorFor = (v) => v === 'P' ? 'bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 font-extrabold'
+    : v === 'A' ? 'bg-rose-500/20 text-rose-700 dark:text-rose-300 font-extrabold'
+    : v === 'L' ? 'bg-amber-500/20 text-amber-700 dark:text-amber-300 font-extrabold'
+    : v === 'W' ? 'bg-purple-500/15 text-purple-700 dark:text-purple-300 font-bold' : '';
+
+  Object.assign(App, {
+    gatelog: [],
+    _gateCfgRec: null,
+    _gateStream: null, _gateRaf: 0, _gateFacing: 'environment', _gateLastText: '', _gateLastAt: 0,
+    _gateBusy: false, _gateDet: null, _gateDetBusy: false, _gateWakeLock: null,
+
+    /* ---------- সেটিং ও হেল্পার ---------- */
+    gateCfg() {
+      const c = Object.assign({}, DEF, this._gateCfgRec || {});
+      c.gapMin = parseFloat(c.gapMin); if (isNaN(c.gapMin) || c.gapMin < 0) c.gapMin = DEF.gapMin;
+      if (!['P', 'L', 'A'].includes(c.earlyLeave)) c.earlyLeave = 'P';
+      if (!['inout', 'in'].includes(c.mode)) c.mode = 'inout';
+      return c;
+    },
+    gateDate() { const el = byId('gate-date'); return (el && el.value) || this.todayStr(); },
+    _gateId(date, uid) { return `${this.session}_${date}_${uid}`; },
+    _gateUpsert(rec) {
+      const i = this.gatelog.findIndex(x => x.id === rec.id);
+      if (i >= 0) this.gatelog[i] = rec; else this.gatelog.push(rec);
+    },
+    _gateIsEarly(rec) {
+      if (!rec || rec.absent || rec.inside || !rec.outTime) return false;
+      const end = (rec.cfg && rec.cfg.end) || this.gateCfg().end;
+      return rec.outTime.slice(0, 5) < end;
+    },
+    /** গেটের রেকর্ড থেকে হাজিরার মান: 'P' | 'L' | 'A' */
+    _gateValue(rec) {
+      if (!rec) return '';
+      if (rec.absent) return 'A';
+      return this._gateIsEarly(rec) ? this.gateCfg().earlyLeave : 'P';
+    },
+    _gateDateWarn() {
+      const box = byId('gate-date-warn'); if (!box) return;
+      const d = this.gateDate();
+      if (d === this.todayStr()) { box.classList.add('hidden'); box.classList.remove('flex'); box.innerHTML = ''; return; }
+      box.classList.remove('hidden'); box.classList.add('flex');
+      box.innerHTML = `<span>⚠ আপনি এখন <b>${this.esc(d)}</b> তারিখের গেট হাজিরা দেখছেন। এখন স্ক্যান করলে সেটিও এই তারিখেই সেভ হবে।</span>
+        <button type="button" onclick="App.gateGoToday()" class="bg-amber-600 hover:bg-amber-500 text-white px-3 py-1.5 rounded-lg">আজকের তারিখে ফিরুন</button>`;
+    },
+    gateGoToday() { const el = byId('gate-date'); if (el) el.value = this.todayStr(); this.renderGate(); },
+
+    /* ---------- মূল এন্ট্রি: IN / OUT ---------- */
+    async gateRecord(uid, via = 'QR', opts = {}) {
+      const stu = (this.students || []).find(s => s.session === this.session && s.uid === uid);
+      if (!stu) {
+        return { kind: 'error', stu: null, rec: null, changed: false,
+          msg: `চেনা যায়নি${opts.raw ? ': ' + String(opts.raw).slice(0, 40) : ''} — এই শিক্ষাবর্ষে এমন শিক্ষার্থী নেই (অন্য শিক্ষাবর্ষের কার্ড বা ভুল QR হতে পারে)` };
+      }
+      const cfg = this.gateCfg();
+      const date = this.gateDate();
+      const now = this.nowTimeStr();
+      const id = this._gateId(date, uid);
+      const by = this.authInfo ? this.authInfo.email : '';
+      let rec = this.gatelog.find(x => x.id === id);
+      const base = { session: this.session, date, uid, cls: stu.cls, group: stu.group, roll: stu.roll, nameBn: stu.nameBn, nameEn: stu.nameEn };
+
+      if (!rec || rec.absent) {                                            // প্রথম IN (অথবা "দিন বন্ধ"-এ A হওয়ার পর দেরিতে আসা)
+        const wasAbsent = !!(rec && rec.absent);
+        const late = now.slice(0, 5) > cfg.lateAfter;
+        rec = { ...base, id, absent: false, inTime: now, outTime: '', inside: true, late, cfg: { late: cfg.lateAfter, end: cfg.end }, logs: [{ type: 'IN', time: now, via, by }], by };
+        await this.db.put('gatelog', rec);
+        this._gateUpsert(rec);
+        return { kind: late ? 'late' : 'ok', stu, rec, changed: true,
+          msg: wasAbsent ? 'দিন বন্ধের পরে এসেছে — হাজিরা ঠিক করা হয়েছে' : late ? `দেরিতে প্রবেশ (${cfg.lateAfter}-এর পরে)` : 'স্কুলে প্রবেশ নথিভুক্ত হয়েছে' };
+      }
+
+      rec = { ...rec, logs: Array.isArray(rec.logs) ? rec.logs.slice() : [] };
+      const last = rec.logs[rec.logs.length - 1];
+      if (!opts.force && cfg.mode === 'in') {
+        return { kind: 'warn', stu, rec, changed: false, msg: 'আজ আগেই আসা (IN) নথিভুক্ত — "শুধু আসা" মোডে আবার এন্ট্রি হয় না' };
+      }
+      const secs = last ? this._toSec(now) - this._toSec(last.time) : 1e9;
+      if (!opts.force && last && secs >= 0 && secs < cfg.gapMin * 60) {
+        return { kind: 'warn', stu, rec, changed: false, msg: `এইমাত্র স্ক্যান হয়েছে (${cfg.gapMin} মিনিটের মধ্যে) — আবার এন্ট্রি হয়নি` };
+      }
+      const type = rec.inside ? 'OUT' : 'IN';
+      rec.logs.push({ type, time: now, via, by });
+      if (type === 'OUT') { rec.outTime = now; rec.inside = false; } else { rec.inside = true; rec.outTime = ''; }
+      rec.by = by;
+      await this.db.put('gatelog', rec);
+      this._gateUpsert(rec);
+      const early = type === 'OUT' && this._gateIsEarly(rec);
+      return { kind: type === 'OUT' ? 'out' : 'back', stu, rec, changed: true,
+        msg: type === 'OUT' ? (early ? `বের হয়েছে — স্কুল শেষের (${(rec.cfg && rec.cfg.end) || cfg.end}) আগে` : 'বের হয়েছে (OUT)') : 'আবার প্রবেশ (IN)' };
+    },
+
+    async gateScan(text, via = 'QR') {
+      if (this._gateBusy) return;
+      this._gateBusy = true;
+      try {
+        const uid = this.parseQrUid(text);
+        const res = await this.gateRecord(uid, via, { raw: text });
+        if (!res) return;                                                   // অনুমতি না থাকলে গার্ড আগেই বার্তা দিয়েছে
+        this.beep(res.kind !== 'error' && res.kind !== 'warn');
+        this.gateShowResult(res);
+        if (res.changed) this.renderGate();
+      } catch (e) { console.warn('gateScan', e); }
+      finally { this._gateBusy = false; }
+    },
+    _onGateText(text) {
+      const now = Date.now();
+      if (text !== this._gateLastText || now - this._gateLastAt > 3000) {
+        this._gateLastText = text; this._gateLastAt = now;
+        this.gateScan(text, 'QR');
+      } else this._gateLastAt = now;
+    },
+
+    gateManualSearch() {
+      const box = byId('gate-manual-list'); if (!box) return;
+      const q = ((byId('gate-manual') || {}).value || '').trim().toLowerCase();
+      if (!q) { box.innerHTML = ''; return; }
+      const cls = (byId('gate-f-class') || {}).value || 'ALL';
+      const date = this.gateDate();
+      const list = (this.students || []).filter(s => s.session === this.session && (cls === 'ALL' || s.cls === cls) &&
+        (String(s.uid).toLowerCase().includes(q) || String(s.roll) === q || (s.nameBn || '').toLowerCase().includes(q) || (s.nameEn || '').toLowerCase().includes(q)))
+        .sort((a, b) => Number(a.cls) - Number(b.cls) || String(a.group).localeCompare(b.group) || a.roll - b.roll).slice(0, 8);
+      if (!list.length) { box.innerHTML = '<div class="text-xs text-slate-500 p-2">কোনো শিক্ষার্থী পাওয়া যায়নি</div>'; return; }
+      box.innerHTML = list.map(s => {
+        const r = this.gatelog.find(x => x.id === this._gateId(date, s.uid));
+        const st = !r || r.absent ? ['আসেনি', 'আসা (IN)', 'bg-emerald-600'] : r.inside ? ['ভেতরে', 'যাওয়া (OUT)', 'bg-cyan-600'] : ['বাইরে', 'আবার আসা (IN)', 'bg-orange-600'];
+        return `<div class="flex items-center gap-3 p-2 rounded-xl border border-slate-200 dark:border-slate-700">
+          <img src="${s.photo || ''}" class="w-10 h-12 object-cover rounded-lg bg-slate-200" alt="" />
+          <div class="min-w-0 flex-1"><div class="font-bold text-sm truncate">${this.esc(s.nameBn)}</div>
+            <div class="text-[11px] text-slate-500">${CLASS_LABELS_BN[s.cls]} • ${GROUP_LABELS_BN[s.group]} • রোল ${s.roll} • ${this.esc(s.uid)} • <b>${st[0]}</b></div></div>
+          <button type="button" onclick="App.gateManualPick(${this.esc(JSON.stringify(s.uid))})" class="${st[2]} text-white text-xs font-bold px-3 py-2 rounded-xl whitespace-nowrap">${st[1]}</button></div>`;
+      }).join('');
+    },
+    async gateManualPick(uid) {
+      const res = await this.gateRecord(uid, 'Manual', { force: true });
+      if (!res) return;
+      this.beep(res.kind !== 'error' && res.kind !== 'warn');
+      this.gateShowResult(res);
+      if (res.changed) {
+        this.logAudit('গেট হাজিরা', 'হাতে এন্ট্রি', `${res.stu.nameBn} (${res.stu.uid}) — ${res.kind === 'out' ? 'OUT' : 'IN'} • ${res.rec.date}`);
+        this.renderGate();
+        this.gateManualSearch();
+      }
+    },
+
+    /* ---------- দিন বন্ধ (শুধু অ্যাডমিন) ---------- */
+    _gateIsWeekend(date) { const d = new Date(date + 'T00:00:00').getDay(); return d === 5 || d === 6; },
+    async gateDayClose() {
+      const date = this.gateDate();
+      const roster = (this.students || []).filter(s => s.session === this.session);
+      if (!roster.length) return this.toast('এই শিক্ষাবর্ষে কোনো শিক্ষার্থী নেই।', 'warn');
+      const have = new Set(this.gatelog.filter(r => r.session === this.session && r.date === date).map(r => r.uid));
+      if (this._gateIsWeekend(date) && !have.size) return this.toast('এটি সাপ্তাহিক ছুটির দিন (শুক্র/শনি) এবং কোনো স্ক্যান নেই — "দিন বন্ধ" লাগবে না।', 'warn');
+      const missing = roster.filter(s => !have.has(s.uid));
+      if (!missing.length) return this.toast('সবাই আজ স্ক্যান হয়েছে — অনুপস্থিত কেউ নেই।', 'warn');
+      const ok = await this.confirmBox(`${date} তারিখে স্ক্যান হয়নি এমন ${this.bnNum(missing.length)} জন শিক্ষার্থীকে অনুপস্থিত (A) চিহ্নিত করা হবে। পরে কেউ স্ক্যান করলে তার হাজিরা নিজে থেকে ঠিক হয়ে যাবে। নিশ্চিত?`,
+        { title: 'দিন বন্ধ করুন', icon: '🔒', confirmText: 'হ্যাঁ, দিন বন্ধ করুন' });
+      if (!ok) return;
+      const by = this.authInfo ? this.authInfo.email : '', now = this.nowTimeStr();
+      const recs = missing.map(s => ({ id: this._gateId(date, s.uid), session: this.session, date, uid: s.uid, cls: s.cls, group: s.group, roll: s.roll,
+        nameBn: s.nameBn, nameEn: s.nameEn, absent: true, inTime: '', outTime: '', inside: false, late: false, logs: [], by, closedAt: now }));
+      await this.db.bulkPut('gatelog', recs);
+      recs.forEach(r => this._gateUpsert(r));
+      this.toast(`দিন বন্ধ: ${this.bnNum(recs.length)} জন অনুপস্থিত (A) চিহ্নিত হয়েছে।`);
+      this.logAudit('গেট হাজিরা', 'দিন বন্ধ', `${date} — ${recs.length} জন অনুপস্থিত চিহ্নিত`);
+      this.renderGate();
+    },
+    async gateUndoClose() {
+      const date = this.gateDate();
+      const list = this.gatelog.filter(r => r.session === this.session && r.date === date && r.absent && !(r.logs && r.logs.length));
+      if (!list.length) return this.toast('এই তারিখে "দিন বন্ধ" করা অনুপস্থিত রেকর্ড নেই।', 'warn');
+      const ok = await this.confirmBox(`${date} তারিখের "দিন বন্ধ" বাতিল করা হবে — ${this.bnNum(list.length)} জনের অনুপস্থিত চিহ্ন সরে যাবে। নিশ্চিত?`, { title: 'দিন বন্ধ বাতিল', icon: '↩', danger: true, confirmText: 'হ্যাঁ, বাতিল করুন' });
+      if (!ok) return;
+      for (const r of list) await this.db.delete('gatelog', r.id);
+      this.gatelog = this.gatelog.filter(r => !list.includes(r));
+      this.logAudit('গেট হাজিরা', 'দিন বন্ধ বাতিল', `${date} — ${list.length} জনের অনুপস্থিত চিহ্ন সরানো হয়েছে`);
+      this.renderGate();
+    },
+    async gateDelete(id) {
+      const rec = this.gatelog.find(r => r.id === id); if (!rec) return;
+      const ok = await this.confirmBox(`"${rec.nameBn}" — ${rec.date} তারিখের গেট রেকর্ড মোছা হবে। নিশ্চিত?`, { title: 'গেট রেকর্ড মোছা', icon: '🗑', danger: true, confirmText: 'হ্যাঁ, মুছুন' });
+      if (!ok) return;
+      await this.db.delete('gatelog', id);
+      this.gatelog = this.gatelog.filter(r => r.id !== id);
+      this.logAudit('গেট হাজিরা', 'গেট রেকর্ড মোছা', `${rec.nameBn} (${rec.uid}) • ${rec.date}`);
+      this.renderGate();
+    },
+    async saveGateConfig() {
+      const v = (id) => (byId(id) || {}).value;
+      const cfg = { start: v('gate-cfg-start'), lateAfter: v('gate-cfg-late'), end: v('gate-cfg-end'), earlyLeave: v('gate-cfg-early'), gapMin: parseFloat(v('gate-cfg-gap')), mode: v('gate-cfg-mode') };
+      const hm = /^\d{2}:\d{2}$/;
+      if (![cfg.start, cfg.lateAfter, cfg.end].every(x => hm.test(x || ''))) return this.toast('স্কুলের তিনটি সময়ই দিন (যেমন ১০:০০)।', 'warn');
+      if (!(cfg.start <= cfg.lateAfter && cfg.lateAfter < cfg.end)) return this.toast('সময়ের ক্রম ঠিক নয়: শুরু ≤ দেরির সীমা < স্কুল শেষ হতে হবে।', 'warn');
+      if (isNaN(cfg.gapMin) || cfg.gapMin < 0) return this.toast('পরপর স্ক্যানের বিরতি (মিনিট) সঠিক দিন।', 'warn');
+      const rec = { id: CFG_ID, ...cfg, updatedAt: Date.now(), updatedBy: this.authInfo ? this.authInfo.email : '' };
+      await this.db.put('gatelog', rec);
+      this._gateCfgRec = rec;
+      this.toast('গেটের সময় ও নিয়ম সংরক্ষিত ও সিঙ্ক হয়েছে। (আগের স্ক্যানের "দেরি" চিহ্ন বদলায় না, নতুন স্ক্যান থেকে প্রযোজ্য)');
+      this.logAudit('গেট হাজিরা', 'গেটের সময় ও নিয়ম সংরক্ষণ', `শুরু ${cfg.start}, দেরি ${cfg.lateAfter}, শেষ ${cfg.end}, আগে ছুটি → ${cfg.earlyLeave}, মোড ${cfg.mode}`);
+      this.renderGate();
+    },
+
+    /* ---------- ক্যামেরা-ইঞ্জিন (১১ নম্বরের ধাঁচে, গেটের নিজস্ব ঘরে) ---------- */
+    async startGateScan() {
+      if (this._gateStream) return;
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        return this.toast('এই ব্রাউজারে ক্যামেরা সাপোর্ট নেই। HTTPS অথবা localhost-এ চালান।', 'error');
+      }
+      this._gateDet = null;
+      if ('BarcodeDetector' in window) {
+        try {
+          const fm = await window.BarcodeDetector.getSupportedFormats();
+          if (fm.includes('qr_code')) this._gateDet = new window.BarcodeDetector({ formats: ['qr_code'] });
+        } catch (e) { this._gateDet = null; }
+      }
+      if (!this._gateDet) {
+        if (typeof jsQR === 'undefined') this.toast('QR রিডার লাইব্রেরি লোড হচ্ছে… একটু অপেক্ষা করুন', 'warn');
+        const ok = await this.ensureJsQR();
+        if (!ok) return this.toast('QR রিডার লাইব্রেরি (jsQR) লোড হয়নি — ইন্টারনেট দেখুন। ক্যামেরা ছাড়াও নিচের "হাতে এন্ট্রি" থেকে নাম/রোল/আইডি খুঁজে IN/OUT দেওয়া যাবে।', 'error');
+      }
+      try {
+        this._gateStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: this._gateFacing }, width: { ideal: 1280 } }, audio: false });
+        const v = byId('gate-video');
+        v.srcObject = this._gateStream; await v.play();
+        byId('gate-idle').classList.add('hidden');
+        byId('gate-start-btn').classList.add('hidden');
+        byId('gate-stop-btn').classList.remove('hidden');
+        this._gateWake(true);
+        this._gateLoop();
+      } catch (err) {
+        if (this._gateStream) this._gateStream.getTracks().forEach(t => t.stop());
+        this._gateStream = null;
+        const n = err && err.name;
+        this.toast(n === 'NotAllowedError' || n === 'SecurityError' ? 'ক্যামেরার অনুমতি (Allow) দিন — ব্রাউজারের অ্যাড্রেস বারের ক্যামেরা আইকন থেকে।'
+          : n === 'NotFoundError' || n === 'OverconstrainedError' ? 'এই ডিভাইসে কোনো ক্যামেরা পাওয়া যায়নি।'
+          : n === 'NotReadableError' ? 'ক্যামেরাটি অন্য কোনো অ্যাপ/ট্যাব ব্যবহার করছে — সেটি বন্ধ করে আবার চেষ্টা করুন।'
+          : (window.isSecureContext === false ? 'ক্যামেরার জন্য HTTPS অথবা localhost দরকার।' : 'ক্যামেরা চালু করা যায়নি।'), 'error');
+      }
+    },
+    stopGateScan() {
+      cancelAnimationFrame(this._gateRaf);
+      if (this._gateStream) { this._gateStream.getTracks().forEach(t => t.stop()); this._gateStream = null; }
+      this._gateWake(false);
+      const v = byId('gate-video'); if (v) v.srcObject = null;
+      const idle = byId('gate-idle'); if (idle) idle.classList.remove('hidden');
+      const s1 = byId('gate-start-btn'), s2 = byId('gate-stop-btn');
+      if (s1) s1.classList.remove('hidden');
+      if (s2) s2.classList.add('hidden');
+    },
+    async switchGateCamera() {
+      this._gateFacing = this._gateFacing === 'environment' ? 'user' : 'environment';
+      if (this._gateStream) { this.stopGateScan(); await this.startGateScan(); }
+    },
+    /** স্ক্যানের সময় ফোনের স্ক্রিন ঘুমিয়ে না পড়ুক (সমর্থিত ব্রাউজারে) */
+    async _gateWake(on) {
+      try {
+        if (on) { if (navigator.wakeLock && !this._gateWakeLock) this._gateWakeLock = await navigator.wakeLock.request('screen'); }
+        else if (this._gateWakeLock) { await this._gateWakeLock.release(); this._gateWakeLock = null; }
+      } catch (e) { this._gateWakeLock = null; }
+    },
+    _gateLoop() {
+      const v = byId('gate-video'), cv = byId('gate-canvas');
+      const ctx = cv.getContext('2d', { willReadFrequently: true });
+      let last = 0;
+      const tick = async (t) => {
+        if (!this._gateStream) return;
+        if (t - last > 110 && v.readyState >= 2 && v.videoWidth) {
+          last = t;
+          let text = '';
+          try {
+            if (this._gateDet) {
+              if (!this._gateDetBusy) {
+                this._gateDetBusy = true;
+                try { const codes = await this._gateDet.detect(v); if (codes && codes.length) text = codes[0].rawValue || ''; }
+                finally { this._gateDetBusy = false; }
+              }
+            } else if (typeof jsQR === 'function') {
+              const sc = Math.min(1, 720 / v.videoWidth);
+              cv.width = Math.round(v.videoWidth * sc); cv.height = Math.round(v.videoHeight * sc);
+              ctx.drawImage(v, 0, 0, cv.width, cv.height);
+              const img = ctx.getImageData(0, 0, cv.width, cv.height);
+              const code = jsQR(img.data, cv.width, cv.height, { inversionAttempts: 'dontInvert' });
+              if (code && code.data) text = code.data;
+            }
+          } catch (e) { /* ফ্রেম বাদ */ }
+          if (text) this._onGateText(text);
+        }
+        if (this._gateStream) this._gateRaf = requestAnimationFrame(tick);
+      };
+      this._gateRaf = requestAnimationFrame(tick);
+    },
+
+    /* ---------- পর্দা ---------- */
+    gateShowResult(res) {
+      const box = byId('gate-result'); if (!box || !res) return;
+      const st = {
+        ok: ['bg-green-600', '✔ স্কুলে প্রবেশ (IN)'], late: ['bg-yellow-600', '⏰ দেরিতে প্রবেশ (IN)'],
+        out: ['bg-cyan-600', '↗ বের হয়েছে (OUT)'], back: ['bg-orange-600', '↩ আবার প্রবেশ (IN)'],
+        warn: ['bg-red-600', 'ℹ এন্ট্রি হয়নি'], error: ['bg-red-600', '✖ ব্যর্থ']
+      }[res.kind] || ['bg-slate-600', ''];
+      const stu = res.stu, rec = res.rec;
+      const times = rec ? `<div class="text-sm font-mono mt-1 opacity-95">IN: ${this.esc(rec.inTime || '—')} &nbsp;|&nbsp; OUT: ${this.esc(rec.outTime || '—')}</div>` : '';
+      box.innerHTML = `<div class="${st[0]} text-white rounded-2xl p-4 flex items-center gap-4 animate-section">
+        ${stu ? `<img src="${stu.photo || ''}" class="w-28 h-36 object-cover rounded-xl border-2 border-white/70 bg-white" alt="" />` : '<div class="w-28 h-36 rounded-xl bg-white/20 flex items-center justify-center text-5xl">?</div>'}
+        <div class="min-w-0">
+          <div class="text-sm font-bold opacity-90">${st[1]}</div>
+          ${stu ? `<div class="text-2xl font-extrabold leading-tight">${this.esc(stu.nameBn)}</div>
+            <div class="text-base opacity-95">${CLASS_LABELS_BN[stu.cls]} • ${GROUP_LABELS_BN[stu.group]} • রোল ${stu.roll}</div>
+            <div class="text-xs font-mono opacity-90 mt-0.5">ID: ${this.esc(stu.uid)}</div>` : ''}
+          <div class="text-sm font-bold mt-1">${this.esc(res.msg || '')}</div>${times}
+        </div></div>`;
+    },
+    _gateData() {
+      const cls = (byId('gate-f-class') || {}).value || 'ALL';
+      const date = this.gateDate();
+      const roster = (this.students || []).filter(s => s.session === this.session && (cls === 'ALL' || s.cls === cls))
+        .sort((a, b) => Number(a.cls) - Number(b.cls) || String(a.group).localeCompare(b.group) || a.roll - b.roll);
+      const recs = new Map(this.gatelog.filter(r => r.session === this.session && r.date === date).map(r => [r.uid, r]));
+      const rows = roster.map(s => ({ s, r: recs.get(s.uid) || null }));
+      const here = rows.filter(x => x.r && !x.r.absent);
+      return { date, rows, here, inside: here.filter(x => x.r.inside), out: here.filter(x => !x.r.inside),
+        late: here.filter(x => x.r.late), early: here.filter(x => this._gateIsEarly(x.r)),
+        notyet: rows.filter(x => !x.r || x.r.absent), closed: rows.some(x => x.r && x.r.absent) };
+    },
+    renderGate() {
+      const dEl = byId('gate-date'); if (!dEl) return;
+      if (!dEl.value) dEl.value = this.todayStr();
+      const big = byId('gate-date-big');
+      if (big) { try { big.textContent = new Date(dEl.value + 'T00:00:00').toLocaleDateString('bn-BD', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }); } catch (e) { big.textContent = dEl.value; } }
+      this._gateDateWarn();
+      const cfg = this.gateCfg();
+      const adm = byId('gate-admin-card');
+      if (adm) {
+        adm.classList.toggle('role-hidden', !this.can('settings'));
+        if (!adm.contains(document.activeElement)) {
+          const set = (id, v) => { const e = byId(id); if (e) e.value = v; };
+          set('gate-cfg-start', cfg.start); set('gate-cfg-late', cfg.lateAfter); set('gate-cfg-end', cfg.end);
+          set('gate-cfg-early', cfg.earlyLeave); set('gate-cfg-gap', cfg.gapMin); set('gate-cfg-mode', cfg.mode);
+        }
+      }
+      const d = this._gateData();
+      const kpi = byId('gate-kpi');
+      if (kpi) {
+        const k = (n, label, cls) => `<div class="rounded-xl p-3 text-center ${cls}"><div class="text-2xl font-extrabold">${this.bnNum(n)}</div><div class="text-[11px] font-bold">${label}</div></div>`;
+        kpi.innerHTML = k(d.rows.length, 'মোট শিক্ষার্থী', 'bg-slate-100 dark:bg-slate-800') + k(d.inside.length, 'এখন ভেতরে', 'bg-emerald-100 text-emerald-800') +
+          k(d.out.length, 'বের হয়েছে', 'bg-cyan-100 text-cyan-800') + k(d.late.length, 'দেরিতে এসেছে', 'bg-yellow-100 text-yellow-800') +
+          k(d.early.length, 'আগে ছুটি', 'bg-orange-100 text-orange-800') + k(d.notyet.length, d.closed ? 'অনুপস্থিত' : 'এখনো আসেনি', 'bg-rose-100 text-rose-800');
+      }
+      const view = (byId('gate-f-view') || {}).value || 'inside';
+      const pick = { inside: d.inside, present: d.here, out: d.out, late: d.late, early: d.early, notyet: d.notyet }[view] || d.inside;
+      const canDel = this.can(['edit:gate', 'delete']);
+      const thead = byId('gate-thead'), tbody = byId('gate-table-body');
+      if (thead) thead.innerHTML = '<tr><th class="p-2 text-left">ক্রম</th><th class="p-2 text-left">শ্রেণী</th><th class="p-2">রোল</th><th class="p-2 text-left">আইডি</th><th class="p-2 text-left">নাম</th><th class="p-2">IN</th><th class="p-2">OUT</th><th class="p-2">অবস্থা</th><th class="p-2">উৎস</th><th class="p-2 no-print"></th></tr>';
+      if (tbody) {
+        tbody.innerHTML = pick.map(({ s, r }, i) => {
+          const chips = !r ? '<span class="px-2 py-0.5 rounded bg-rose-100 text-rose-800 font-bold">আসেনি</span>'
+            : r.absent ? '<span class="px-2 py-0.5 rounded bg-rose-100 text-rose-800 font-bold">অনুপস্থিত (A)</span>'
+            : `<span class="px-2 py-0.5 rounded font-bold ${r.inside ? 'bg-emerald-100 text-emerald-800' : 'bg-cyan-100 text-cyan-800'}">${r.inside ? 'ভেতরে' : 'বাইরে'}</span>` +
+              (r.late ? ' <span class="px-2 py-0.5 rounded bg-yellow-100 text-yellow-800 font-bold">দেরি</span>' : '') +
+              (this._gateIsEarly(r) ? ' <span class="px-2 py-0.5 rounded bg-orange-100 text-orange-800 font-bold">আগে ছুটি</span>' : '');
+          const via = r && r.logs && r.logs.length ? (r.logs[0].via === 'Manual' ? 'হাতে' : 'QR') + (r.logs.length > 1 ? ` (${this.bnNum(r.logs.length)}বার)` : '') : '';
+          return `<tr><td class="p-2">${this.bnNum(i + 1)}</td><td class="p-2">${CLASS_LABELS_BN[s.cls]} ${GROUP_LABELS_BN[s.group] || ''}</td><td class="p-2 text-center">${s.roll}</td>
+            <td class="p-2 font-mono">${this.esc(s.uid)}</td><td class="p-2 font-bold">${this.esc(s.nameBn)}</td>
+            <td class="p-2 text-center font-mono">${this.esc(r && r.inTime || '')}</td><td class="p-2 text-center font-mono">${this.esc(r && r.outTime || '')}</td>
+            <td class="p-2">${chips}</td><td class="p-2 text-center">${via}</td>
+            <td class="p-2 no-print text-right">${r && canDel ? `<button type="button" class="text-rose-600 font-extrabold" title="মুছুন" onclick="App.gateDelete(${this.esc(JSON.stringify(r.id))})">🗑</button>` : ''}</td></tr>`;
+        }).join('') || '<tr><td colspan="10" class="p-4 text-center text-slate-400">এই তালিকায় কেউ নেই</td></tr>';
+      }
+    },
+    exportGateExcel() {
+      const d = this._gateData();
+      const stat = (r) => !r ? 'Not yet' : r.absent ? 'Absent' : r.late ? 'Late' : 'Present';
+      const rows = d.rows.map(({ s, r }) => ({ Date: d.date, Class: s.cls, Group: s.group, Roll: s.roll, UID: s.uid, Name: s.nameBn, Status: stat(r),
+        In: r ? r.inTime : '', Out: r ? r.outTime : '', Inside: r && !r.absent ? (r.inside ? 'Yes' : 'No') : '', EarlyLeave: this._gateIsEarly(r) ? 'Yes' : '', Scans: r && r.logs ? r.logs.length : 0 }));
+      const ws = XLSX.utils.json_to_sheet(rows);
+      const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Gate_Attendance');
+      XLSX.writeFile(wb, `Gate_Attendance_${d.date}.xlsx`);
+    },
+    printGate() {
+      const d = this._gateData();
+      const view = (byId('gate-f-view') || {}).value || 'inside';
+      const vlabel = { inside: 'এখন ভেতরে', present: 'উপস্থিত (সবাই)', out: 'বের হয়ে গেছে', late: 'দেরিতে আসা', early: 'আগে ছুটি', notyet: d.closed ? 'অনুপস্থিত' : 'এখনো আসেনি' }[view];
+      const header = this.buildPrintSchoolHeader(`গেট হাজিরা রিপোর্ট — ${d.date} (${vlabel})`);
+      const tbl = byId('gate-table').cloneNode(true);
+      tbl.querySelectorAll('.no-print').forEach(e => e.remove());
+      this.printHTML(`<div style="padding:2mm">${header}${tbl.outerHTML}</div>`, false);
+    }
+  });
+
+  /* ---------- অনুমতি-গার্ড (ধাপ ১-এর ব্যবস্থায়) ---------- */
+  App._guardMethod('gateRecord', { keys: ['edit:gate'], module: 'গেট হাজিরা', action: 'গেট স্ক্যান', noLog: true });
+  App._guardMethod('gateManualPick', { keys: ['edit:gate'], module: 'গেট হাজিরা', action: 'হাতে এন্ট্রি', noLog: true });
+  App._guardMethod('gateDayClose', { keys: ['edit:gate', 'settings'], module: 'গেট হাজিরা', action: 'দিন বন্ধ', noLog: true });
+  App._guardMethod('gateUndoClose', { keys: ['edit:gate', 'settings'], module: 'গেট হাজিরা', action: 'দিন বন্ধ বাতিল', noLog: true });
+  App._guardMethod('gateDelete', { keys: ['edit:gate', 'delete'], module: 'গেট হাজিরা', action: 'গেট রেকর্ড মোছা', noLog: true });
+  App._guardMethod('saveGateConfig', { keys: ['settings'], module: 'গেট হাজিরা', action: 'গেটের সময় ও নিয়ম', noLog: true });
+
+  /* ---------- লোড, ট্যাব ও রিফ্রেশ ---------- */
+  const origLoad = App.loadAllFromDB;
+  App.loadAllFromDB = async function () {
+    await origLoad.apply(this, arguments);
+    try {
+      const all = await this.db.getAll('gatelog');
+      this._gateCfgRec = all.find(r => r.id === CFG_ID) || null;
+      this.gatelog = all.filter(r => r.id !== CFG_ID);
+    } catch (e) { this.gatelog = []; this._gateCfgRec = null; }
+  };
+  const origSwitch = App.switchTab;
+  App.switchTab = function (t) {
+    const was = this.activeTab;
+    const r = origSwitch.apply(this, arguments);
+    if (this.activeTab === 'gate') this.renderGate();
+    else if (was === 'gate') this.stopGateScan();
+    return r;
+  };
+  const origSync = App.syncAllUI;
+  App.syncAllUI = function () {
+    origSync.apply(this, arguments);
+    if (this.activeTab === 'gate') this.renderGate();
+  };
+  document.addEventListener('visibilitychange', () => {                // ট্যাব ফিরে এলে স্ক্রিন-জাগানো আবার চালু
+    if (document.visibilityState === 'visible' && App._gateStream) App._gateWake(true);
+  });
+
+  /* ---------- ৪ নম্বর হাজিরা গ্রিডে গেটের ডাটা (শুধু ফাঁকা ঘরে) ---------- */
+  App._gateOverlayGrid = function () {
+    const table = byId('att-table'); if (!table || !this.gatelog.length) return;
+    const month = (byId('att-month') || {}).value, cls = (byId('att-class') || {}).value, grp = (byId('att-group') || {}).value;
+    const year = String(this.session);
+    if (!/^\d{4}$/.test(year) || !month) return;
+    const map = new Map();
+    this.gatelog.forEach(r => { if (r.session === this.session && r.date && r.date.startsWith(`${year}-${month}-`)) map.set(`${r.uid}|${Number(r.date.slice(8, 10))}`, r); });
+    if (!map.size) return;
+    const rec = this.attendance.find(a => a.id === `${this.session}_${cls}_${grp}_${month}`) || { records: {}, auto: {} };
+    const rows = new Set();
+    table.querySelectorAll('td.att-cell').forEach(td => {
+      const uid = td.dataset.uid, day = Number(td.dataset.day);
+      const g = map.get(`${uid}|${day}`); if (!g) return;
+      const stored = rec.records && rec.records[uid] ? rec.records[uid][day] : undefined;
+      const wasAuto = !!(rec.auto && rec.auto[uid] && rec.auto[uid][day]);
+      if (!(stored === undefined || stored === '' || wasAuto)) return;          // শিক্ষকের হাতে-দেওয়া মান অগ্রাধিকার পায়
+      const val = this._gateValue(g); if (!val) return;
+      td.textContent = val;
+      td.className = `att-cell cursor-pointer text-center text-[11px] select-none att-auto ${colorFor(val)}`;
+      td.dataset.auto = '1'; td.dataset.autoVal = val;
+      td.title = `গেট স্ক্যান থেকে (স্বয়ংক্রিয়): IN ${g.inTime || '—'} / OUT ${g.outTime || '—'}${g.late ? ' • দেরি' : ''}${this._gateIsEarly(g) ? ' • আগে ছুটি' : ''}`;
+      rows.add(td.closest('tr'));
+    });
+    rows.forEach(tr => this.recalcAttendanceRow(tr));
+  };
+  const origLoadGrid = App.loadAttendanceGrid;
+  App.loadAttendanceGrid = function () {
+    const r = origLoadGrid.apply(this, arguments);
+    try { this._gateOverlayGrid(); } catch (e) { console.warn('gate overlay', e); }
+    return r;
+  };
+  const origSaveGrid = App.saveAttendanceGrid;
+  App.saveAttendanceGrid = async function () {
+    const table = byId('att-table');
+    const autoMap = {}; let hasAuto = false;
+    if (table) table.querySelectorAll('td.att-cell[data-auto="1"]').forEach(td => {   // গেট থেকে আসা ও শিক্ষক যেটা বদলাননি
+      if (td.textContent.trim() === td.dataset.autoVal) { (autoMap[td.dataset.uid] = autoMap[td.dataset.uid] || {})[td.dataset.day] = 1; hasAuto = true; }
+    });
+    const attId = `${this.session}_${(byId('att-class') || {}).value}_${(byId('att-group') || {}).value}_${(byId('att-month') || {}).value}`;
+    const prevDirty = this._attDirty;
+    this._attDirty = true;                                                // সফল সংরক্ষণে মূল ফাংশন এটি false করে — তা দিয়েই সাফল্য ধরা হয়
+    const out = await origSaveGrid.apply(this, arguments);
+    if (this._attDirty !== false) { this._attDirty = prevDirty; return out; }   // অনুমতি/যাচাইয়ে আটকে থাকলে কিছু করি না
+    try {
+      const rec = await this.db.get('attendance', attId);
+      if (rec) {
+        const same = hasAuto ? JSON.stringify(rec.auto || {}) === JSON.stringify(autoMap) : rec.auto === undefined;
+        if (!same) {
+          const upd = Object.assign({}, rec);
+          if (hasAuto) upd.auto = autoMap; else delete upd.auto;
+          await this.db.put('attendance', upd);
+          this.attendance = await this.db.getAll('attendance');
+          if (this.activeTab === 'attendance') this.loadAttendanceGrid();
+        }
+      }
+    } catch (e) { console.warn('গেট-ঘরের চিহ্ন সংরক্ষণ', e); }
+    return out;
+  };
+
+  /* ---------- বার্ষিক হাজিরার হিসাবেও গেটের ডাটা (ফাঁকা দিনে; শিক্ষকের সংরক্ষিত মান অগ্রাধিকার পায়) ---------- */
+  const origYear = App.getStudentYearlyAttendance;
+  App.getStudentYearlyAttendance = function (uid, cls, grp) {
+    const base = origYear.apply(this, arguments);
+    try {
+      if (!this.gatelog.length || !base) return base;
+      const year = String(this.session);
+      const stored = new Map();
+      this.attendance.forEach(a => {
+        if (a.session !== this.session || a.cls !== cls || !(a.records && a.records[uid])) return;
+        if (grp && grp !== 'ALL' && a.grp !== grp) return;
+        Object.keys(a.records[uid]).forEach(d => { const v = a.records[uid][d]; if (v) stored.set(`${a.month}|${Number(d)}`, { v, auto: !!(a.auto && a.auto[uid] && a.auto[uid][d]) }); });
+      });
+      const out = Object.assign({}, base);
+      const add = (v, sign) => {
+        if (v === 'P') { out.working += sign; out.present += sign; }
+        else if (v === 'A') { out.working += sign; out.absent += sign; }
+        else if (v === 'L') { out.leave += sign; }
+      };
+      let touched = false;
+      this.gatelog.forEach(r => {
+        if (r.uid !== uid || r.session !== this.session || !r.date || !r.date.startsWith(year + '-')) return;
+        const s = stored.get(`${r.date.slice(5, 7)}|${Number(r.date.slice(8, 10))}`);
+        if (s && !s.auto) return;                                          // শিক্ষকের মান আছে → আগের হিসাবই
+        if (s && s.auto) add(s.v, -1);                                     // আগে গেট থেকে জমা হওয়া মান বাদ দিয়ে এখনকার গেট-মান ধরা
+        add(this._gateValue(r), +1); touched = true;
+      });
+      if (!touched) return base;
+      out.rate = out.working > 0 ? ((out.present / out.working) * 100).toFixed(1) : '0.0';
+      return out;
+    } catch (e) { console.warn('বার্ষিক হাজিরা + গেট', e); return base; }
+  };
+})();
 
 /* ==================== বুট-কভার সরানো ====================
  * index.html-এর #boot-cover অ্যাপ প্রস্তুত না হওয়া পর্যন্ত ড্যাশবোর্ড ঢেকে রাখে। secure-login.js তার নিজের App.init-এ
