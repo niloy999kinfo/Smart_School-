@@ -28,16 +28,16 @@
   /* ======================= ✏️ আপনাকে শুধু এই অংশ বদলাতে হবে ======================= */
   const CONFIG = {
     // Google Cloud Console থেকে পাওয়া OAuth Client ID (Web application)
-    CLIENT_ID: '902989341067-q4a16fqe4eao64bn90dhd47b3legqkcv.apps.googleusercontent.com',
+    CLIENT_ID: '844146152814-eonsr9nage9ajif2dojdviultqmkbafn.apps.googleusercontent.com',
 
     // শুধু এই ইমেইল(গুলো) দিয়ে লগইন করা যাবে (ছোট হাতের অক্ষরে লিখুন, কমা দিয়ে আলাদা করুন)।
     // নতুন ইমেইল যোগ করতে নিচের লাইনের শেষে , দিয়ে নতুন ইমেইল বসান। যেমন:
     // ALLOWED_EMAILS: ['niloyghs2027@gmail.com', 'teacher1@gmail.com', 'teacher2@gmail.com'],
-    ALLOWED_EMAILS: ['niloy999k.info@gmail.com','niloyghs2027@gmail.com','niloyb.info@gmail.com'],
+    ALLOWED_EMAILS: ['niloyghs2027@gmail.com','niloyb.info@gmail.com'],
 
     // ডাটার মালিক (এই অ্যাকাউন্টের Google Drive-এ শেয়ার্ড ফোল্ডার থাকবে)। ফাঁকা রাখলে ALLOWED_EMAILS-এর প্রথম ইমেইলই মালিক।
     // নতুন সেটআপে সবার আগে মালিককে একবার লগইন করতে হবে — তখনই বাকিদের সাথে ফোল্ডার শেয়ার হয়।
-    OWNER_EMAIL: 'niloy999k.info@gmail.com',
+    OWNER_EMAIL: '',
 
     // মালিকের Drive-এ যে নামে শেয়ার্ড ফোল্ডার তৈরি হবে (বদলাবেন না — বদলালে নতুন ফোল্ডার তৈরি হবে)
     SHARED_FOLDER_NAME: 'SmartSchoolERP_SharedData',
@@ -1042,6 +1042,133 @@
     }
   };
 
+  /* ============================== শিক্ষার্থীর ছবি — Drive-এর StudentPhotos ফোল্ডারে আলাদা JPEG (ধাপ ৩) ==============================
+   * ফোল্ডার: <শেয়ার্ড ফোল্ডার>/StudentPhotos, ফাইলের নাম <শিক্ষাবর্ষ>_<UID>.jpg। ছবি শিক্ষার্থীর রেকর্ডেও আগের মতোই থাকে (এটি আলাদা কপি)।
+   * আপলোড ব্যর্থ বা নেট না থাকলে ছবি হারায় না — "জমা-বাকি" চিহ্ন থেকে পরে আবার চেষ্টা। লগইন/সিঙ্কের প্রবাহ এখানে ছোঁয়া হয়নি। */
+  const Photos = {
+    FOLDER: 'StudentPhotos', KEY: 'serp_photo_sig_v1',
+    running: false, last: null, folderId: null, parent: null,
+    isReal(p) { return typeof p === 'string' && /^data:image\/jpe?g;base64,/i.test(p) && p.length > 400; },   // Excel-ইমপোর্টের প্লেসহোল্ডার (জেনারেট করা) ছবি নয়
+    sig(p) { return p.length + ':' + p.slice(30, 54) + ':' + p.slice(-24); },
+    fname(stu) { return `${stu.session}_${stu.uid}.jpg`; },
+    sigs() { try { return JSON.parse(lsGet(this.KEY) || '{}'); } catch (e) { return {}; } },
+    saveSigs(o) { lsSet(this.KEY, JSON.stringify(o)); },
+    net() { return !!(Sync.enabled && !Sync.needAuth && navigator.onLine && !Session.locked); },
+    ready() { return this.net() && (typeof App.can !== 'function' || App.can('edit:students')); },
+    pending() {
+      const sg = this.sigs();
+      return (App.students || []).filter(s => this.isReal(s.photo) && sg[s.recordId] !== this.sig(s.photo));
+    },
+    placeholders() { return (App.students || []).filter(s => !this.isReal(s.photo)).length; },
+    async folder() {
+      const parent = await Drive.ensureFolder();
+      if (this.folderId && this.parent === parent) return this.folderId;
+      const q = `'${parent}' in parents and mimeType='${FOLDER_MIME}' and name='${Drive.qs(this.FOLDER)}' and trashed=false`;
+      const res = await Drive.req(`https://www.googleapis.com/drive/v3/files?q=${encodeURIComponent(q)}&orderBy=createdTime&pageSize=10&fields=files(id,name)`);
+      let f = ((await res.json()).files || [])[0];
+      if (!f) {
+        const c = await Drive.req('https://www.googleapis.com/drive/v3/files?fields=id,name', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ name: this.FOLDER, mimeType: FOLDER_MIME, parents: [parent] })
+        });
+        f = await c.json();
+      }
+      this.folderId = f.id; this.parent = parent;
+      return f.id;
+    },
+    async listRemote(folder) {                                           // নাম → ফাইল (পেজ ধরে সব)
+      const map = new Map(); let token = '';
+      do {
+        const q = `'${folder}' in parents and trashed=false`;
+        const res = await Drive.req(`https://www.googleapis.com/drive/v3/files?q=${encodeURIComponent(q)}&pageSize=1000&fields=nextPageToken,files(id,name,size,modifiedTime)` + (token ? '&pageToken=' + encodeURIComponent(token) : ''));
+        const j = await res.json();
+        (j.files || []).forEach(f => { if (!map.has(f.name)) map.set(f.name, f); });
+        token = j.nextPageToken || '';
+      } while (token);
+      return map;
+    },
+    dataUrlToBlob(u) {
+      const i = u.indexOf(','), bin = atob(u.slice(i + 1)), arr = new Uint8Array(bin.length);
+      for (let k = 0; k < bin.length; k++) arr[k] = bin.charCodeAt(k);
+      return new Blob([arr], { type: 'image/jpeg' });
+    },
+    blobToDataUrl(blob) { return new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = () => rej(r.error); r.readAsDataURL(blob); }); },
+    async putFile(folder, name, blob, existingId) {
+      const meta = existingId ? { name } : { name, parents: [folder] };
+      const b = 'serp' + Math.random().toString(36).slice(2);
+      const body = new Blob([`--${b}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(meta)}\r\n--${b}\r\nContent-Type: image/jpeg\r\n\r\n`, blob, `\r\n--${b}--`]);
+      const res = await Drive.req('https://www.googleapis.com/upload/drive/v3/files' + (existingId ? '/' + existingId : '') + '?uploadType=multipart&fields=id,modifiedTime', {
+        method: existingId ? 'PATCH' : 'POST', headers: { 'Content-Type': `multipart/related; boundary=${b}` }, body
+      });
+      return res.json();
+    },
+    /** নতুন/বদলানো ছবি Drive-এ তোলা। Drive-এ আগে থেকেই আছে কিন্তু এই ডিভাইসে "জমা-চিহ্ন" নেই — সেগুলো একই ধরে নিয়ে বাদ। */
+    async syncPending(opts) {
+      opts = opts || {};
+      if (this.running) return { busy: true };
+      if (!opts.force && !this.ready()) return { skipped: true };
+      if (opts.force && !this.net()) return { offline: true };
+      this.running = true;
+      try {
+        const sg = this.sigs();
+        const todo = this.pending();
+        const res = { total: (App.students || []).filter(s => this.isReal(s.photo)).length, uploaded: 0, already: 0, failed: 0, placeholders: this.placeholders() };
+        res.already = res.total - todo.length;
+        if (!todo.length) { this.last = res; return res; }
+        const folder = await this.folder();
+        const remote = await this.listRemote(folder);
+        let i = 0;
+        for (const s of todo) {
+          try {
+            const ex = remote.get(this.fname(s));
+            if (ex && sg[s.recordId] === undefined) { sg[s.recordId] = this.sig(s.photo); res.already++; }
+            else { await this.putFile(folder, this.fname(s), this.dataUrlToBlob(s.photo), ex && ex.id); sg[s.recordId] = this.sig(s.photo); res.uploaded++; }
+          } catch (e) { if (e && e.reauth) { this.saveSigs(sg); throw e; } res.failed++; }
+          i++; if (i % 10 === 0) this.saveSigs(sg);
+          if (opts.onProgress) opts.onProgress(i, todo.length);
+        }
+        this.saveSigs(sg); this.last = res;
+        return res;
+      } finally { this.running = false; }
+    },
+    /** যে শিক্ষার্থীর আসল ছবি নেই কিন্তু Drive-এ আছে, নামিয়ে বসানো (নতুন ব্রাউজার বা রিস্টোরের পর) */
+    async restoreMissing(opts) {
+      opts = opts || {};
+      if (this.running) return { busy: true };
+      if (!this.net()) return { offline: true };
+      this.running = true;
+      try {
+        const need = (App.students || []).filter(s => !this.isReal(s.photo));
+        const res = { need: need.length, restored: 0, notFound: 0, failed: 0 };
+        if (!need.length) return res;
+        const folder = await this.folder();
+        const remote = await this.listRemote(folder);
+        const sg = this.sigs(); let i = 0;
+        for (const s of need) {
+          const f = remote.get(this.fname(s));
+          if (!f) { res.notFound++; continue; }
+          try {
+            const r = await Drive.req(`https://www.googleapis.com/drive/v3/files/${f.id}?alt=media`);
+            const url = await this.blobToDataUrl(await r.blob());
+            if (!this.isReal(url)) { res.failed++; continue; }
+            await App.db.put('students', Object.assign({}, s, { photo: url }));
+            sg[s.recordId] = this.sig(url); res.restored++;
+          } catch (e) { if (e && e.reauth) throw e; res.failed++; }
+          i++; if (opts.onProgress) opts.onProgress(i, need.length);
+        }
+        this.saveSigs(sg);
+        if (res.restored) { App.students = await App.db.getAll('students'); if (App.syncAllUI) App.syncAllUI(); }
+        this.last = res;
+        return res;
+      } finally { this.running = false; }
+    },
+    kick() {                                                             // ছবি সংরক্ষণের পরে/নেট ফিরলে পেছনে আপলোড (ব্যর্থ হলে পরের বার)
+      clearTimeout(this._t);
+      this._t = setTimeout(() => { this.syncPending().catch(() => { /* পরের চেষ্টায় */ }); }, 4000);
+    }
+  };
+  App.drivePhotos = Photos;
+
   /* ============================== দৈনিক Drive ব্যাকআপ ============================== */
   const DailyBackup = {
     running: false,
@@ -1462,5 +1589,5 @@
 
   // ভেতরের অবজেক্ট (টোকেন-সহ) সাধারণত বাইরে খোলা থাকে না। শুধু টেস্ট/ডিবাগে চালু করুন।
   if (CONFIG.DEBUG) window.__SERP = { Sync, Auth, Drive, Merge, Track, CONFIG };
-  if (window.__SERP_TEST) window.__SERP_TEST_API = { Merge, Track, KEYPATH, Sync, Auth, Drive, DailyBackup, UI };
+  if (window.__SERP_TEST) window.__SERP_TEST_API = { Merge, Track, KEYPATH, Sync, Auth, Drive, DailyBackup, UI, Photos };
 })();

@@ -5627,7 +5627,7 @@ Object.assign(App, {
   }
 });
 
-/* ==================== MODULE 11: QR SCAN ATTENDANCE (শুধু পরীক্ষার হাজিরা — আসা/যাওয়ার সময়সহ; মাসিক হাজিরা গ্রিড থেকে স্বতন্ত্র) ==================== */
+/* ==================== MODULE 11 (সরানো হয়েছে): পরীক্ষার QR হাজিরা বাদ। এখানে শুধু QR/গেটের ভাগ করা হেল্পার (todayStr, nowTimeStr, beep, ensureJsQR, parseQrUid, _toSec) আছে — গেট হাজিরা (নতুন মডিউল) এগুলো ব্যবহার করে। `qrattendance` স্টোরের পুরোনো ডাটা ব্যাকআপে ও সিঙ্কে অক্ষুণ্ণ থাকে। ==================== */
 Object.assign(App, {
   qrAtt: [], _qrStream: null, _qrRaf: 0, _qrFacing: 'environment', _qrLastText: '', _qrLastAt: 0, _qrBusy: false,
   _qrDet: null, _qrDetBusy: false, _qbSel: new Set(),
@@ -5691,105 +5691,10 @@ Object.assign(App, {
   },
 
   /* ---------- ক্যামেরা স্ক্যান ---------- */
-  async startQrScan() {
-    if (this._qrStream) return;
-    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-      return this.toast('এই ব্রাউজারে ক্যামেরা সাপোর্ট নেই। HTTPS অথবা localhost-এ চালান।', 'error');
-    }
 
-    // ১) ব্রাউজারের নিজস্ব QR ডিটেক্টর (লাইব্রেরি ছাড়াই) — থাকলে সেটাই ব্যবহার হবে
-    this._qrDet = null;
-    if ('BarcodeDetector' in window) {
-      try {
-        const fm = await window.BarcodeDetector.getSupportedFormats();
-        if (fm.includes('qr_code')) this._qrDet = new window.BarcodeDetector({ formats: ['qr_code'] });
-      } catch (e) { this._qrDet = null; }
-    }
-    // ২) না থাকলে jsQR — একাধিক CDN ও লোকাল ফাইল থেকে লোড করার চেষ্টা
-    if (!this._qrDet) {
-      if (typeof jsQR === 'undefined') this.toast('QR রিডার লাইব্রেরি লোড হচ্ছে… একটু অপেক্ষা করুন', 'warn');
-      const ok = await this.ensureJsQR();
-      if (!ok) {
-        return this.toast('QR রিডার লাইব্রেরি (jsQR) লোড হয়নি — ইন্টারনেট দেখুন, অথবা jsQR.js ফাইলটি index.html-এর পাশে রাখুন। ক্যামেরা ছাড়াও আইডি লিখে বা নিচের ক্লাস লিস্ট থেকে টিক দিয়ে হাজিরা দিতে পারবেন।', 'error');
-      }
-    }
 
-    try {
-      this._qrStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: this._qrFacing }, width: { ideal: 1280 } }, audio: false });
-      const v = document.getElementById('qr-video');
-      v.srcObject = this._qrStream; await v.play();
-      document.getElementById('qr-idle').classList.add('hidden');
-      document.getElementById('qr-start-btn').classList.add('hidden');
-      document.getElementById('qr-stop-btn').classList.remove('hidden');
-      this._qrLoop();
-    } catch (err) {
-      if (this._qrStream) { this._qrStream.getTracks().forEach(t => t.stop()); }
-      this._qrStream = null;
-      const n = err && err.name;
-      const msg = n === 'NotAllowedError' || n === 'SecurityError' ? 'ক্যামেরার অনুমতি (Allow) দিন — ব্রাউজারের অ্যাড্রেস বারের ক্যামেরা আইকন থেকে।'
-        : n === 'NotFoundError' || n === 'OverconstrainedError' ? 'এই ডিভাইসে কোনো ক্যামেরা পাওয়া যায়নি।'
-        : n === 'NotReadableError' ? 'ক্যামেরাটি অন্য কোনো অ্যাপ/ট্যাব ব্যবহার করছে — সেটি বন্ধ করে আবার চেষ্টা করুন।'
-        : (window.isSecureContext === false ? 'ক্যামেরার জন্য HTTPS অথবা localhost দরকার।' : 'ক্যামেরা চালু করা যায়নি।');
-      this.toast(msg, 'error');
-    }
-  },
 
-  stopQrScan() {
-    cancelAnimationFrame(this._qrRaf);
-    if (this._qrStream) { this._qrStream.getTracks().forEach(t => t.stop()); this._qrStream = null; }
-    const v = document.getElementById('qr-video'); if (v) v.srcObject = null;
-    const idle = document.getElementById('qr-idle'); if (idle) idle.classList.remove('hidden');
-    const s1 = document.getElementById('qr-start-btn'), s2 = document.getElementById('qr-stop-btn');
-    if (s1) s1.classList.remove('hidden');
-    if (s2) s2.classList.add('hidden');
-  },
 
-  async switchQrCamera() {
-    this._qrFacing = this._qrFacing === 'environment' ? 'user' : 'environment';
-    if (this._qrStream) { this.stopQrScan(); await this.startQrScan(); }
-  },
-
-  _qrLoop() {
-    const v = document.getElementById('qr-video'), cv = document.getElementById('qr-canvas');
-    const ctx = cv.getContext('2d', { willReadFrequently: true });
-    let last = 0;
-    const tick = async (t) => {
-      if (!this._qrStream) return;
-      if (t - last > 110 && v.readyState >= 2 && v.videoWidth) {
-        last = t;
-        let text = '';
-        try {
-          if (this._qrDet) {
-            if (!this._qrDetBusy) {
-              this._qrDetBusy = true;
-              try {
-                const codes = await this._qrDet.detect(v);
-                if (codes && codes.length) text = codes[0].rawValue || '';
-              } finally { this._qrDetBusy = false; }
-            }
-          } else if (typeof jsQR === 'function') {
-            const sc = Math.min(1, 720 / v.videoWidth);
-            cv.width = Math.round(v.videoWidth * sc); cv.height = Math.round(v.videoHeight * sc);
-            ctx.drawImage(v, 0, 0, cv.width, cv.height);
-            const img = ctx.getImageData(0, 0, cv.width, cv.height);
-            const code = jsQR(img.data, cv.width, cv.height, { inversionAttempts: 'dontInvert' });
-            if (code && code.data) text = code.data;
-          }
-        } catch (e) {}
-        if (text) this._onQrText(text);
-      }
-      if (this._qrStream) this._qrRaf = requestAnimationFrame(tick);
-    };
-    this._qrRaf = requestAnimationFrame(tick);
-  },
-
-  _onQrText(text) {
-    const now = Date.now();
-    if (text !== this._qrLastText || now - this._qrLastAt > 3000) {
-      this._qrLastText = text; this._qrLastAt = now;
-      this.markQrAttendance(text, 'QR');
-    }
-  },
 
   parseQrUid(text) {
     const t = String(text || '').trim();
@@ -5800,406 +5705,43 @@ Object.assign(App, {
   },
 
   /* ---------- হাজিরা রেকর্ডিং (আসা/যাওয়ার লগসহ) ---------- */
-  _qrCtx() {
-    const g = (id) => document.getElementById(id);
-    return {
-      date: g('qr-date')?.value || this.todayStr(),
-      exam: g('qr-exam')?.value || 'Half-Yearly',
-      note: (g('qr-note')?.value || '').trim(),
-      mode: g('qr-mode')?.value || 'inout',
-      gap: Math.max(0, parseFloat(g('qr-gap')?.value || '1') || 0),
-      lateAfter: g('qr-late')?.value || '10:00'
-    };
-  },
 
   _toSec(t) { const p = String(t || '0:0:0').split(':').map(Number); return (p[0] || 0) * 3600 + (p[1] || 0) * 60 + (p[2] || 0); },
 
-  _normalizeQrRec(rec) {
-    if (!Array.isArray(rec.logs) || !rec.logs.length) rec.logs = [{ type: 'IN', time: rec.time, via: rec.via || 'QR' }];
-    if (!rec.inTime) rec.inTime = rec.time;
-    if (rec.outTime === undefined) rec.outTime = '';
-    if (rec.inside === undefined) rec.inside = true;
-    if (!rec.exam) rec.exam = 'Half-Yearly';
-    return rec;
-  },
 
-  _qrId(date, exam, uid) { return `${this.session}_${date}_${exam}_${uid}`; },
-
-  _findQrRec(date, exam, uid) {
-    return this.qrAtt.find(x => x.session === this.session && x.date === date && (x.exam || 'Half-Yearly') === exam && x.uid === uid);
-  },
 
   /** একজনের স্ক্যান/ম্যানুয়াল এন্ট্রি: প্রথমবার = IN, পরেরবার = OUT, তার পরেরবার = আবার IN ... */
-  async recordQrScan(uid, via = 'QR', opts = {}) {
-    const stu = this.students.find(s => s.session === this.session && s.uid === uid);
-    if (!stu) return { kind: 'error', stu: null, msg: `চেনা যায়নি: "${String(opts.raw || uid).slice(0, 40)}" — এই শিক্ষাবর্ষে এমন কোনো শিক্ষার্থী নেই` };
-    const c = this._qrCtx();
-    const now = opts.time || this.nowTimeStr();
-    let rec = this._findQrRec(c.date, c.exam, uid);
 
-    if (!rec) {
-      rec = {
-        id: this._qrId(c.date, c.exam, uid), session: this.session, date: c.date, exam: c.exam, note: c.note,
-        uid, cls: stu.cls, group: stu.group, roll: stu.roll, nameBn: stu.nameBn, nameEn: stu.nameEn,
-        time: now, inTime: now, outTime: '', inside: true,
-        status: now.slice(0, 5) > c.lateAfter ? 'Late' : 'P', via, logs: [{ type: 'IN', time: now, via }]
-      };
-      await this.db.put('qrattendance', rec);
-      this.qrAtt.push(rec);
-      return { kind: rec.status === 'Late' ? 'late' : 'ok', stu, rec, changed: true,
-        msg: rec.status === 'Late' ? `দেরিতে উপস্থিত — ${now}` : `উপস্থিতি গৃহীত — ${now}` };
-    }
 
-    this._normalizeQrRec(rec);
-    if (c.mode === 'in') return { kind: 'warn', stu, rec, msg: `ইতোমধ্যে হাজিরা দেওয়া হয়েছে (${rec.inTime})` };
 
-    const last = rec.logs[rec.logs.length - 1];
-    let secs = this._toSec(now) - this._toSec(last.time);
-    if (secs < 0) secs = 1e9;
-    if (!opts.force && secs < c.gap * 60) {
-      return { kind: 'warn', stu, rec, msg: `এইমাত্র স্ক্যান হয়েছে (${secs} সেকেন্ড আগে)। আবার স্ক্যানের জন্য অন্তত ${c.gap} মিনিট অপেক্ষা করুন।` };
-    }
-    const type = last.type === 'IN' ? 'OUT' : 'IN';
-    rec.logs.push({ type, time: now, via });
-    if (type === 'OUT') { rec.outTime = now; rec.inside = false; } else { rec.inside = true; }
-    await this.db.put('qrattendance', rec);
-    return { kind: type === 'OUT' ? 'out' : 'back', stu, rec, changed: true,
-      msg: type === 'OUT' ? `পরীক্ষা কক্ষ থেকে বের হয়েছে — ${now}` : `আবার প্রবেশ করেছে — ${now}` };
-  },
-
-  async markQrAttendance(text, via = 'QR') {
-    if (this._qrBusy) return;
-    this._qrBusy = true;
-    try {
-      const uid = this.parseQrUid(text);
-      const res = await this.recordQrScan(uid, via, { raw: text });
-      this.beep(!(res.kind === 'error' || res.kind === 'warn'));
-      this.showQrResult(res.kind, res.stu, res.msg, res.rec);
-      if (res.changed) this.renderQrAttendance();
-    } finally { this._qrBusy = false; }
-  },
-
-  manualQrEntry() {
-    const el = document.getElementById('qr-manual'); const v = el.value.trim(); if (!v) return;
-    this.markQrAttendance(v, 'Manual'); el.value = ''; el.focus();
-  },
-
-  showQrResult(kind, stu, msg, rec) {
-    const box = document.getElementById('qr-result'); if (!box) return;
-    const st = {
-      ok: ['bg-green-600', '✔ উপস্থিত (IN)'], late: ['bg-yellow-600', '⏰ দেরিতে উপস্থিত (IN)'],
-      out: ['bg-cyan-600', '↗ বের হয়েছে (OUT)'], back: ['bg-orange-600', '↩ আবার প্রবেশ (IN)'],
-      warn: ['bg-red-600', 'ℹ আগেই স্ক্যান হয়েছে'], error: ['bg-red-600', '✖ ব্যর্থ']
-    }[kind] || ['bg-slate-600', ''];
-    const times = rec ? `<div class="text-xs font-mono mt-1 opacity-95">IN: ${rec.inTime || rec.time} &nbsp;|&nbsp; OUT: ${rec.outTime || '—'}</div>` : '';
-    box.innerHTML = `
-      <div class="${st[0]} text-white rounded-2xl p-4 flex items-center gap-4 animate-section">
-        ${stu ? `<img src="${stu.photo || ''}" class="w-20 h-24 object-cover rounded-xl border-2 border-white/70 bg-white" />` : `<div class="w-20 h-24 rounded-xl bg-white/20 flex items-center justify-center text-4xl">?</div>`}
-        <div class="min-w-0">
-          <div class="text-xs font-bold opacity-90">${st[1]}</div>
-          ${stu ? `<div class="text-xl font-extrabold leading-tight">${this.esc(stu.nameBn)}</div>
-          <div class="text-sm opacity-95">${CLASS_LABELS_BN[stu.cls]} • ${GROUP_LABELS_BN[stu.group]} • রোল ${stu.roll}</div>
-          <div class="text-xs font-mono opacity-90 mt-0.5">ID: ${stu.uid}</div>` : ''}
-          <div class="text-sm font-bold mt-1">${this.esc(msg)}</div>
-          ${times}
-        </div>
-      </div>`;
-  },
 
   /* ---------- দৈনিক ডেটা ও রিপোর্ট ---------- */
-  _qrDayData() {
-    const c = this._qrCtx();
-    const cls = document.getElementById('qr-f-class')?.value || 'ALL';
-    const roster = this.students.filter(s => s.session === this.session && (cls === 'ALL' || s.cls === cls))
-      .sort((a, b) => Number(a.cls) - Number(b.cls) || String(a.group).localeCompare(b.group) || a.roll - b.roll);
-    const recs = this.qrAtt.filter(x => x.session === this.session && x.date === c.date && (x.exam || 'Half-Yearly') === c.exam);
-    recs.forEach(r => this._normalizeQrRec(r));
-    const byUid = new Map(recs.map(r => [r.uid, r]));
-    const present = roster.filter(s => byUid.has(s.uid)).map(s => ({ s, r: byUid.get(s.uid) })).sort((a, b) => b.r.inTime.localeCompare(a.r.inTime));
-    const absent = roster.filter(s => !byUid.has(s.uid));
-    const out = present.filter(p => !p.r.inside);
-    return { date: c.date, exam: c.exam, roster, present, absent, out };
-  },
 
-  renderQrAttendance() {
-    const dEl = document.getElementById('qr-date'); if (!dEl) return;
-    if (!dEl.value) dEl.value = this.todayStr();
-    // হাজিরার ডেটা ব্রাউজার যেন নিজে থেকে মুছে না ফেলে — স্থায়ী স্টোরেজের অনুরোধ (একবার)
-    if (!this._persistAsked) { this._persistAsked = true; try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {} }
-    this._qrDateWarn();
-    const view = document.getElementById('qr-f-view').value;
-    const { roster, present, absent, out } = this._qrDayData();
-    const late = present.filter(p => p.r.status === 'Late').length;
-    const rate = roster.length ? ((present.length / roster.length) * 100).toFixed(1) : '0.0';
-    document.getElementById('qr-kpi').innerHTML = [
-      ['মোট শিক্ষার্থী', roster.length, 'text-blue-700'], ['উপস্থিত', present.length, 'text-emerald-600'],
-      ['দেরিতে', late, 'text-amber-600'], ['অনুপস্থিত', absent.length, 'text-rose-600'],
-      ['বের হয়ে আছে', out.length, 'text-indigo-600'], ['উপস্থিতির হার', rate + '%', 'text-teal-600']
-    ].map(k => `<div class="modern-card p-3"><div class="text-xs text-slate-500">${k[0]}</div><div class="text-2xl font-extrabold ${k[2]}">${k[1]}</div></div>`).join('');
-
-    const thead = document.getElementById('qr-thead');
-    const logTitle = (r) => this.esc(r.logs.map(l => `${l.type} ${l.time}`).join(' → '));
-    const presentRow = ({ s, r }, i) => `<tr><td class="text-center">${i + 1}</td><td class="text-center font-bold">${s.roll}</td><td class="font-mono">${s.uid}</td><td class="font-semibold">${this.esc(s.nameBn)}</td><td>${CLASS_LABELS_BN[s.cls]} (${GROUP_LABELS_BN[s.group]})</td>
-      <td class="text-center font-mono font-bold text-emerald-700">${r.inTime}</td>
-      <td class="text-center font-mono font-bold ${r.outTime ? 'text-indigo-700' : 'text-slate-400'}">${r.outTime || '—'}</td>
-      <td class="text-center"><span class="px-2 py-0.5 rounded-full text-[11px] font-bold ${r.status === 'Late' ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-800'}">${r.status === 'Late' ? 'দেরি' : 'উপস্থিত'}</span>
-        <span class="px-2 py-0.5 rounded-full text-[11px] font-bold ${r.inside ? 'bg-sky-100 text-sky-800' : 'bg-indigo-100 text-indigo-800'}">${r.inside ? 'ভেতরে' : 'বাইরে'}</span></td>
-      <td class="text-center text-slate-500" title="${logTitle(r)}">${r.logs.length} স্ক্যান • ${this.esc(r.via)}</td>
-      <td class="text-center no-print"><button onclick="App.deleteQrRecord('${r.id}')" class="text-rose-600 font-bold text-xs hover:underline">মুছুন</button></td></tr>`;
-
-    let rows;
-    if (view === 'absent') {
-      thead.innerHTML = '<tr><th>#</th><th>রোল</th><th>আইডি</th><th>নাম</th><th>শ্রেণী ও বিভাগ</th><th>মোবাইল</th><th>অবস্থা</th><th></th><th class="no-print">অ্যাকশন</th></tr>';
-      rows = absent.map((s, i) => `<tr><td class="text-center">${i + 1}</td><td class="text-center font-bold">${s.roll}</td><td class="font-mono">${s.uid}</td><td class="font-semibold">${this.esc(s.nameBn)}</td><td>${CLASS_LABELS_BN[s.cls]} (${GROUP_LABELS_BN[s.group]})</td><td class="font-mono">${s.mobile || '-'}</td><td class="text-center"><span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-rose-100 text-rose-800">অনুপস্থিত</span></td><td></td><td class="text-center no-print"><button onclick="App.markQrAttendance('${s.uid}','Manual')" class="text-emerald-700 font-bold text-xs hover:underline">উপস্থিত দিন</button></td></tr>`).join('');
-    } else {
-      thead.innerHTML = '<tr><th>#</th><th>রোল</th><th>আইডি</th><th>নাম</th><th>শ্রেণী ও বিভাগ</th><th>আসার সময় (IN)</th><th>যাওয়ার সময় (OUT)</th><th>অবস্থা</th><th>স্ক্যান / মাধ্যম</th><th class="no-print">অ্যাকশন</th></tr>';
-      rows = (view === 'out' ? out : present).map(presentRow).join('');
-    }
-    document.getElementById('qr-table-body').innerHTML = rows || `<tr><td colspan="10" class="text-center text-slate-400 py-8">কোনো তথ্য নেই</td></tr>`;
-    this.renderQrBulkList();
-    this.renderQrHistory();
-  },
 
   /* ---------- ক্লাস লিস্ট থেকে টিক-মার্ক করে একসাথে অনেকের হাজিরা ---------- */
-  _qbList() {
-    const cls = document.getElementById('qb-class')?.value || '6';
-    const grp = document.getElementById('qb-group')?.value || 'ALL';
-    const q = (document.getElementById('qb-search')?.value || '').trim();
-    return this.getFilteredStudents(cls, grp, q);
-  },
 
-  renderQrBulkList() {
-    const body = document.getElementById('qb-body'); if (!body) return;
-    const c = this._qrCtx();
-    const list = this._qbList();
-    const byUid = new Map(this.qrAtt
-      .filter(x => x.session === this.session && x.date === c.date && (x.exam || 'Half-Yearly') === c.exam)
-      .map(r => [r.uid, this._normalizeQrRec(r)]));
-    body.innerHTML = list.map(s => {
-      const r = byUid.get(s.uid);
-      const st = !r ? '<span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-rose-100 text-rose-800">অনুপস্থিত</span>'
-        : r.inside ? `<span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-800">উপস্থিত • IN ${r.inTime.slice(0, 5)}</span>`
-        : `<span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-indigo-100 text-indigo-800">বের হয়েছে • OUT ${r.outTime.slice(0, 5)}</span>`;
-      return `<tr class="cursor-pointer" onclick="App.qbRowClick(event,'${s.uid}')">
-        <td class="text-center"><input type="checkbox" class="qb-chk w-4 h-4" data-uid="${s.uid}" ${this._qbSel.has(s.uid) ? 'checked' : ''} onchange="App.qbToggle('${s.uid}',this.checked)" /></td>
-        <td class="text-center font-bold">${s.roll}</td><td class="font-mono">${s.uid}</td><td class="font-semibold">${this.esc(s.nameBn)}</td>
-        <td>${GROUP_LABELS_BN[s.group] || s.group}</td><td>${st}</td></tr>`;
-    }).join('') || `<tr><td colspan="6" class="text-center text-slate-400 py-6">এই শ্রেণী/বিভাগে কোনো শিক্ষার্থী নেই</td></tr>`;
-    this._qbUpdateCount();
-  },
 
-  _qbUpdateCount() {
-    const el = document.getElementById('qb-count');
-    if (el) el.textContent = `${this._qbSel.size} জন নির্বাচিত`;
-    const all = document.getElementById('qb-all');
-    if (all) {
-      const list = this._qbList();
-      all.checked = list.length > 0 && list.every(s => this._qbSel.has(s.uid));
-    }
-  },
 
-  qbRowClick(ev, uid) {
-    if (ev.target && ev.target.tagName === 'INPUT') return;
-    this.qbToggle(uid, !this._qbSel.has(uid));
-    const cb = document.querySelector(`.qb-chk[data-uid="${uid}"]`);
-    if (cb) cb.checked = this._qbSel.has(uid);
-  },
 
-  qbToggle(uid, on) {
-    if (on) this._qbSel.add(uid); else this._qbSel.delete(uid);
-    this._qbUpdateCount();
-  },
 
-  qbToggleAll(on) {
-    this._qbList().forEach(s => { if (on) this._qbSel.add(s.uid); else this._qbSel.delete(s.uid); });
-    this.renderQrBulkList();
-  },
 
-  qbSelectAbsent() {
-    const c = this._qrCtx();
-    const present = new Set(this.qrAtt.filter(x => x.session === this.session && x.date === c.date && (x.exam || 'Half-Yearly') === c.exam).map(x => x.uid));
-    this._qbList().forEach(s => { if (!present.has(s.uid)) this._qbSel.add(s.uid); });
-    this.renderQrBulkList();
-  },
 
-  qbClear() { this._qbSel.clear(); this.renderQrBulkList(); },
 
-  async qbMark(type) {
-    const uids = [...this._qbSel];
-    if (!uids.length) return this.toast('আগে তালিকা থেকে শিক্ষার্থী টিক (✔) চিহ্ন দিয়ে নির্বাচন করুন!', 'warn');
-    const c = this._qrCtx();
-    const tv = (document.getElementById('qb-time')?.value || '').trim();
-    const time = tv ? (tv.length === 5 ? tv + ':00' : tv) : this.nowTimeStr();
-    let done = 0, skipped = 0, noIn = 0;
-    const toSave = [];
-    for (const uid of uids) {
-      const stu = this.students.find(s => s.session === this.session && s.uid === uid);
-      if (!stu) continue;
-      let rec = this._findQrRec(c.date, c.exam, uid);
-      if (type === 'IN') {
-        if (!rec) {
-          rec = {
-            id: this._qrId(c.date, c.exam, uid), session: this.session, date: c.date, exam: c.exam, note: c.note,
-            uid, cls: stu.cls, group: stu.group, roll: stu.roll, nameBn: stu.nameBn, nameEn: stu.nameEn,
-            time, inTime: time, outTime: '', inside: true, status: time.slice(0, 5) > c.lateAfter ? 'Late' : 'P', via: 'Bulk',
-            logs: [{ type: 'IN', time, via: 'Bulk' }]
-          };
-          this.qrAtt.push(rec); toSave.push(rec); done++;
-        } else {
-          this._normalizeQrRec(rec);
-          if (rec.inside) { skipped++; continue; }
-          rec.logs.push({ type: 'IN', time, via: 'Bulk' }); rec.inside = true; toSave.push(rec); done++;
-        }
-      } else {
-        if (!rec) { noIn++; continue; }
-        this._normalizeQrRec(rec);
-        if (!rec.inside) { skipped++; continue; }
-        rec.logs.push({ type: 'OUT', time, via: 'Bulk' }); rec.outTime = time; rec.inside = false; toSave.push(rec); done++;
-      }
-    }
-    if (toSave.length) await this.db.bulkPut('qrattendance', toSave);
-    this._qbSel.clear();
-    this.renderQrAttendance();
-    const label = type === 'IN' ? 'উপস্থিত (IN)' : 'বের হয়েছে (OUT)';
-    let msg = `✔ ${done} জনকে ${label} হিসেবে সংরক্ষণ করা হয়েছে`;
-    if (skipped) msg += ` • ${skipped} জন আগে থেকেই ঐ অবস্থায়`;
-    if (noIn) msg += ` • ${noIn} জনের IN নেই (আগে উপস্থিত দিন)`;
-    this.toast(msg, done ? 'success' : 'warn');
-  },
 
-  async deleteQrRecord(id) {
-    if (!(await this.checkAdminPin())) return;
-    if (!(await this.confirmBox('এই স্ক্যান হাজিরা রেকর্ডটি মুছে ফেলবেন?', { title: 'হাজিরা রেকর্ড মুছুন', danger: true, confirmText: 'মুছে ফেলুন' }))) return;
-    await this.db.delete('qrattendance', id);
-    this.qrAtt = this.qrAtt.filter(x => x.id !== id);
-    this.renderQrAttendance(); this.toast('রেকর্ড মুছে ফেলা হয়েছে');
-  },
 
-  exportQrAttendanceExcel() {
-    const { date, exam, present, absent } = this._qrDayData();
-    const rowsP = present.map(({ s, r }) => ({ Date: date, Exam: exam, Class: s.cls, Group: s.group, Roll: s.roll, UID: s.uid, Name: s.nameBn, In: r.inTime, Out: r.outTime || '', Scans: r.logs.length, Status: r.status === 'Late' ? 'Late' : 'Present', Inside: r.inside ? 'Yes' : 'No', Via: r.via }));
-    const rowsA = absent.map(s => ({ Date: date, Exam: exam, Class: s.cls, Group: s.group, Roll: s.roll, UID: s.uid, Name: s.nameBn, In: '', Out: '', Scans: 0, Status: 'Absent', Inside: '', Via: '' }));
-    const ws = XLSX.utils.json_to_sheet([...rowsP, ...rowsA]);
-    const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'QR_Attendance');
-    XLSX.writeFile(wb, `QR_Attendance_${date}_${exam}.xlsx`);
-  },
-
-  printQrAttendance() {
-    const view = document.getElementById('qr-f-view').value;
-    const { date, exam } = this._qrDayData();
-    const vlabel = view === 'present' ? 'উপস্থিত তালিকা' : view === 'out' ? 'বের হয়ে থাকা তালিকা' : 'অনুপস্থিত তালিকা';
-    const header = this.buildPrintSchoolHeader(`পরীক্ষার QR হাজিরা রিপোর্ট — ${EXAM_LABELS_BN[exam] || exam} • ${date} (${vlabel})`);
-    const tbl = document.getElementById('qr-table').cloneNode(true);
-    tbl.querySelectorAll('.no-print').forEach(e => e.remove());
-    this.printHTML(`<div style="padding:2mm">${header}${tbl.outerHTML}</div>`, false);
-  }
 });
 
 /* ==================== MODULE 11 (সংযোজন): সংরক্ষিত দৈনিক হাজিরা — তারিখ অনুযায়ী যেকোনো সময় দেখা ==================== */
 Object.assign(App, {
   /** পুরোনো তারিখ দেখার সময় নতুন স্ক্যানও ওই তারিখেই সেভ হয় — তাই সতর্কবার্তা */
-  _qrDateWarn() {
-    const box = document.getElementById('qr-date-warn'); if (!box) return;
-    const d = document.getElementById('qr-date')?.value || this.todayStr();
-    if (d === this.todayStr()) { box.classList.add('hidden'); box.classList.remove('flex'); box.innerHTML = ''; return; }
-    box.classList.remove('hidden'); box.classList.add('flex');
-    box.innerHTML = `<span>⚠ আপনি এখন <b>${this.esc(d)}</b> তারিখের হাজিরা দেখছেন। এখন স্ক্যান/টিক দিলে সেটিও এই তারিখেই সেভ হবে।</span>
-      <button onclick="App.qrGoToday()" class="bg-amber-600 hover:bg-amber-500 text-white px-3 py-1.5 rounded-lg">আজকের তারিখে ফিরুন</button>`;
-  },
 
-  qrGoToday() {
-    const el = document.getElementById('qr-date'); if (el) el.value = this.todayStr();
-    this.renderQrAttendance();
-  },
 
-  _qhFilter() {
-    return {
-      from: document.getElementById('qh-from')?.value || '',
-      to: document.getElementById('qh-to')?.value || '',
-      exam: document.getElementById('qh-exam')?.value || 'ALL'
-    };
-  },
 
-  _qhRecords() {
-    const f = this._qhFilter();
-    return this.qrAtt.filter(r => {
-      if (r.session !== this.session) return false;
-      const exam = r.exam || 'Half-Yearly';
-      if (f.exam !== 'ALL' && exam !== f.exam) return false;
-      if (f.from && r.date < f.from) return false;
-      if (f.to && r.date > f.to) return false;
-      return true;
-    });
-  },
 
-  _qhGroups() {
-    const map = new Map();
-    this._qhRecords().forEach(r => {
-      this._normalizeQrRec(r);
-      const exam = r.exam || 'Half-Yearly';
-      const k = r.date + '|' + exam;
-      if (!map.has(k)) map.set(k, { date: r.date, exam, note: '', total: 0, late: 0, out: 0 });
-      const g = map.get(k);
-      g.total++; if (r.status === 'Late') g.late++; if (!r.inside) g.out++;
-      if (!g.note && r.note) g.note = r.note;
-    });
-    return [...map.values()].sort((a, b) => b.date.localeCompare(a.date) || a.exam.localeCompare(b.exam));
-  },
 
-  renderQrHistory() {
-    const body = document.getElementById('qh-body'); if (!body) return;
-    const groups = this._qhGroups();
-    const roster = this.students.filter(s => s.session === this.session).length;
-    const cur = { d: document.getElementById('qr-date')?.value, e: document.getElementById('qr-exam')?.value };
-    body.innerHTML = groups.map((g, i) => {
-      const wd = SHORT_DAY_NAMES_BN[new Date(g.date + 'T00:00:00').getDay()] || '';
-      const isCur = cur.d === g.date && cur.e === g.exam;
-      return `<tr class="${isCur ? 'bg-amber-50 dark:bg-slate-800' : ''}">
-        <td class="text-center">${i + 1}</td>
-        <td class="text-center font-mono font-bold">${this.esc(g.date)}</td>
-        <td class="text-center">${wd}</td>
-        <td>${this.esc(EXAM_LABELS_BN[g.exam] || g.exam)}</td>
-        <td>${this.esc(g.note || '—')}</td>
-        <td class="text-center font-bold text-emerald-700">${g.total}</td>
-        <td class="text-center font-bold text-amber-600">${g.late}</td>
-        <td class="text-center font-bold text-indigo-600">${g.out}</td>
-        <td class="text-center font-bold text-rose-600">${Math.max(0, roster - g.total)}</td>
-        <td class="text-center whitespace-nowrap"><button onclick="App.viewQrDay('${g.date}','${g.exam}')" class="text-blue-700 font-bold text-xs hover:underline">👁 দেখুন</button>
-          <button onclick="App.viewQrDay('${g.date}','${g.exam}',true)" class="text-emerald-700 font-bold text-xs hover:underline ml-2">📤 Excel</button></td></tr>`;
-    }).join('') || `<tr><td colspan="10" class="text-center text-slate-400 py-8">এই ফিল্টারে কোনো সংরক্ষিত হাজিরা নেই</td></tr>`;
-    const el = document.getElementById('qh-count');
-    if (el) el.textContent = `${groups.length} টি দিনের রেকর্ড • মোট ${this._qhRecords().length} টি হাজিরা এন্ট্রি`;
-  },
 
-  viewQrDay(date, exam, doExport = false) {
-    const d = document.getElementById('qr-date'), e = document.getElementById('qr-exam');
-    if (d) d.value = date;
-    if (e) e.value = exam;
-    this.renderQrAttendance();
-    if (doExport) return this.exportQrAttendanceExcel();
-    const t = document.getElementById('qr-table');
-    if (t) t.closest('.modern-card').scrollIntoView({ behavior: 'smooth', block: 'start' });
-    this.toast(`${date} তারিখের হাজিরা খোলা হয়েছে`);
-  },
 
-  qrHistoryClear() {
-    ['qh-from', 'qh-to'].forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
-    const ex = document.getElementById('qh-exam'); if (ex) ex.value = 'ALL';
-    this.renderQrHistory();
-  },
 
-  exportQrHistoryExcel() {
-    const recs = this._qhRecords().map(r => this._normalizeQrRec(r))
-      .sort((a, b) => b.date.localeCompare(a.date) || Number(a.cls) - Number(b.cls) || String(a.group).localeCompare(String(b.group)) || a.roll - b.roll);
-    if (!recs.length) return this.toast('এই ফিল্টারে এক্সপোর্ট করার মতো হাজিরা নেই', 'warn');
-    const rows = recs.map(r => ({
-      Date: r.date, Exam: r.exam || 'Half-Yearly', Note: r.note || '', Class: r.cls, Group: r.group, Roll: r.roll, UID: r.uid, Name: r.nameBn,
-      In: r.inTime, Out: r.outTime || '', Scans: r.logs.length, Status: r.status === 'Late' ? 'Late' : 'Present', Inside: r.inside ? 'Yes' : 'No', Via: r.via || ''
-    }));
-    const ws = XLSX.utils.json_to_sheet(rows);
-    const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'QR_Attendance_History');
-    XLSX.writeFile(wb, `QR_Attendance_History_${this.session}.xlsx`);
-  }
 });
 
 /* ---- Excel (SheetJS) লাইব্রেরি লোড না থাকলে ক্র্যাশ না করে লোড করার চেষ্টা / বার্তা ---- */
@@ -6223,7 +5765,7 @@ Object.assign(App, {
 // মোবাইলে সাইডবার ডিফল্ট বন্ধ + ট্যাব বদলালে অটো বন্ধ
 (function () {
   const orig = App.switchTab;
-  App.switchTab = function (t) { orig.call(App, t); if (t === 'qratt') App.renderQrAttendance(); else App.stopQrScan(); if (window.innerWidth < 1024) document.body.classList.add('sidebar-collapsed'); };
+  App.switchTab = function (t) { orig.call(App, t); if (window.innerWidth < 1024) document.body.classList.add('sidebar-collapsed'); };
 })();
 
 /* ==================== MODULE 12: ভূমিকা, অনুমতি ও পরিবর্তন লগ (ধাপ ১) ====================
@@ -6250,7 +5792,6 @@ Object.assign(App, {
     { id: 'agecalc', name: 'বয়স হিসাব', edit: true },
     { id: 'certificates', name: 'সনদ / টিসি' },
     { id: 'fees', name: 'ফি রসিদ (সনদ ট্যাবের ভেতরে)', edit: true },
-    { id: 'qratt', name: 'QR হাজিরা (পরীক্ষা)', edit: true },
     { id: 'gate', name: 'গেট হাজিরা (স্কুলে প্রবেশ/বের)', edit: true }
   ];
   const TAB_IDS = MODS.filter(m => m.id !== 'fees').map(m => m.id);
@@ -6270,12 +5811,14 @@ Object.assign(App, {
     admin: 'অ্যাডমিন',
     classteacher: 'শ্রেণী শিক্ষক',
     subjectteacher: 'বিষয় শিক্ষক',
+    viewer: 'দর্শক (শুধু দেখা)',
     gateman: 'গেটম্যান',
     pending: 'অপেক্ষমান (ভূমিকা নেই)'
   };
   const ROLE_DEFAULTS = {
     classteacher: ['view:dashboard', 'view:attendance', 'edit:attendance', 'view:subjects', 'edit:subjects', 'print'],
     subjectteacher: ['view:dashboard', 'view:subjects', 'edit:subjects', 'print'],
+    viewer: MODS.map(m => 'view:' + m.id),                 // সব মডিউল শুধু দেখা — সম্পাদনা/প্রিন্ট/ব্যাকআপ নয় (অ্যাডমিন টিক দিয়ে বাড়াতে পারেন)
     gateman: ['view:gate', 'edit:gate'],
     pending: []
   };
@@ -6286,7 +5829,7 @@ Object.assign(App, {
     subjects: ['subjectConfig', 'edit:subjects'],
     attendance: ['edit:attendance'],
     fees: ['edit:fees'],
-    qrattendance: ['edit:qratt'],
+    qrattendance: [],                                  // পুরোনো (সরানো মডিউলের) স্টোর — শুধু অ্যাডমিন/রিস্টোর
     gatelog: ['edit:gate']
   };
   const STORE_LABELS = { students: 'শিক্ষার্থী', marks: 'নম্বর', attendance: 'হাজিরা', subjects: 'বিষয়', fees: 'ফি', qrattendance: 'QR হাজিরা', gatelog: 'গেট হাজিরা', settings: 'সেটিংস', users: 'ব্যবহারকারী', auditlog: 'লগ' };
@@ -6315,7 +5858,7 @@ Object.assign(App, {
     _meRec() {
       if (!this.authInfo) return null;
       const me = norm(this.authInfo.email);
-      return (this.users || []).find(u => u && u.email !== '__meta__' && norm(u.email) === me) || null;
+      return (this.users || []).find(u => u && !String(u.email).startsWith('__') && norm(u.email) === me) || null;
     },
     _hasMeta() { return (this.users || []).some(u => u && u.email === '__meta__'); },
     /** admin | classteacher | subjectteacher | gateman | pending */
@@ -6439,6 +5982,10 @@ Object.assign(App, {
         if (op === 'clear' || ids.includes('__config__')) {
           if (!(this.can('settings') || this.can('restore'))) throw denied('গেটের সময় ও নিয়ম শুধু অ্যাডমিন বদলাতে পারেন।');
         }
+      }
+      if ((store === 'marks' || store === 'attendance') && typeof this._lockCheck === 'function' && !this.isAdmin()) {   // ধাপ ১.৯: নম্বর/হাজিরা লক
+        const lm = this._lockCheck(store, op, arg);
+        if (lm) throw denied(lm);
       }
       if (store === 'settings') return;                                      // শিক্ষাবর্ষ/থিম ইত্যাদি ডিভাইস-পছন্দ; প্রোফাইল বদল মেথড-স্তরে আটকানো
       if (this._isScoped()) {
@@ -6655,12 +6202,12 @@ Object.assign(App, {
       const legacy = !this._hasMeta();
       const set = new Map();
       (this.authInfo ? this.authInfo.allowed || [] : []).forEach(e => set.set(norm(e), true));
-      (this.users || []).forEach(u => { if (u && u.email !== '__meta__') set.set(norm(u.email), true); });
+      (this.users || []).forEach(u => { if (u && !String(u.email).startsWith('__')) set.set(norm(u.email), true); });
       const rows = Array.from(set.keys()).sort((a, b) => (this.isOwner(b) - this.isOwner(a)) || a.localeCompare(b));
       const note = byId('users-legacy-note');
       if (note) note.classList.toggle('hidden', !legacy);
       body.innerHTML = rows.map(email => {
-        const rec = (this.users || []).find(u => u && u.email !== '__meta__' && norm(u.email) === email);
+        const rec = (this.users || []).find(u => u && !String(u.email).startsWith('__') && norm(u.email) === email);
         const owner = this.isOwner(email);
         const role = owner ? 'admin' : rec ? rec.role : (legacy ? 'admin' : 'pending');
         const asg = rec && rec.classTeacher ? `শ্রেণী শিক্ষক: ${CLASS_LABELS_BN[rec.classTeacher.cls] || rec.classTeacher.cls} (${GROUP_LABELS_BN[rec.classTeacher.grp] || rec.classTeacher.grp})` : '';
@@ -6684,7 +6231,7 @@ Object.assign(App, {
     openUserEditor(email) {
       if (!this.isAdmin()) return;
       const n = norm(email);
-      const rec = (this.users || []).find(u => u && u.email !== '__meta__' && norm(u.email) === n);
+      const rec = (this.users || []).find(u => u && !String(u.email).startsWith('__') && norm(u.email) === n);
       const owner = this.isOwner(n);
       const role = owner ? 'admin' : rec ? rec.role : (this._hasMeta() ? 'pending' : 'admin');
       const eff = {};
@@ -6812,7 +6359,7 @@ Object.assign(App, {
       if (!u || u.owner || !this.isAdmin()) return;
       const me = this.authInfo && norm(this.authInfo.email) === u.email;
       if (me && u.role !== 'admin' && !(await this.confirmBox('আপনি নিজের ভূমিকা অ্যাডমিন থেকে বদলাচ্ছেন। এরপর আপনি এই পেজ আর খুলতে পারবেন না। নিশ্চিত?', { title: 'নিজের ভূমিকা বদল', icon: '⚠️', danger: true, confirmText: 'হ্যাঁ, বদলান' }))) return;
-      const old = (this.users || []).find(x => x && x.email !== '__meta__' && norm(x.email) === u.email);
+      const old = (this.users || []).find(x => x && !String(x.email).startsWith('__') && norm(x.email) === u.email);
       const perms = {};
       ALL_KEYS.forEach(k => { if (!!u.eff[k] !== this._roleDefault(u.role, k)) perms[k] = !!u.eff[k]; });
       const scoped = u.role === 'classteacher' || u.role === 'subjectteacher';
@@ -7045,9 +6592,6 @@ Object.assign(App, {
     executePromotion: { keys: ['edit:promotion'], module: 'প্রমোশন', action: 'প্রমোশন কার্যকর' },
     saveFeePayments: { keys: ['edit:fees'], module: 'ফি রসিদ', action: 'ফি আদায় সংরক্ষণ' },
     voidFeeRecord: { keys: ['edit:fees'], module: 'ফি রসিদ', action: 'ফি রেকর্ড বাতিল' },
-    recordQrScan: { keys: ['edit:qratt'], module: 'QR হাজিরা', action: 'স্ক্যান', noLog: true },
-    qbMark: { keys: ['edit:qratt'], module: 'QR হাজিরা', action: 'হাতে হাজিরা', noLog: true },
-    deleteQrRecord: { keys: ['edit:qratt', 'delete'], module: 'QR হাজিরা', action: 'রেকর্ড মোছা' },
     saveSettings: { keys: ['settings'], module: 'সেটিংস', action: 'প্রতিষ্ঠান প্রোফাইল সংরক্ষণ' },
     addSessionPrompt: { keys: ['settings'], module: 'সেটিংস', action: 'নতুন শিক্ষাবর্ষ যোগ' },
     removeCurrentSession: { keys: ['settings'], module: 'সেটিংস', action: 'শিক্ষাবর্ষ মোছা' },
@@ -7165,7 +6709,7 @@ Object.assign(App, {
   'use strict';
   const byId = (id) => document.getElementById(id);
   const CFG_ID = '__config__';
-  const DEF = { start: '10:00', lateAfter: '10:15', end: '16:00', earlyLeave: 'P', gapMin: 2, mode: 'inout' };
+  const DEF = { start: '10:00', lateAfter: '10:15', end: '16:00', earlyLeave: 'P', gapMin: 2, mode: 'inout', waTemplate: '' };
   const colorFor = (v) => v === 'P' ? 'bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 font-extrabold'
     : v === 'A' ? 'bg-rose-500/20 text-rose-700 dark:text-rose-300 font-extrabold'
     : v === 'L' ? 'bg-amber-500/20 text-amber-700 dark:text-amber-300 font-extrabold'
@@ -7187,6 +6731,13 @@ Object.assign(App, {
     },
     gateDate() { const el = byId('gate-date'); return (el && el.value) || this.todayStr(); },
     _gateId(date, uid) { return `${this.session}_${date}_${uid}`; },
+    /** আইডি কার্ড/প্রবেশপত্র/মার্কশিট/সনদের "ID:..." এবং ফি রসিদের "STU=..." — দুটোই চেনা যায় */
+    _gateUid(text) {
+      const t = String(text || '');
+      if (/ID:([^|\s]+)/i.test(t)) return this.parseQrUid(t);
+      const m = t.match(/STU=([^|\s]+)/i);
+      return m ? m[1] : this.parseQrUid(t);
+    },
     _gateUpsert(rec) {
       const i = this.gatelog.findIndex(x => x.id === rec.id);
       if (i >= 0) this.gatelog[i] = rec; else this.gatelog.push(rec);
@@ -7228,6 +6779,7 @@ Object.assign(App, {
       const base = { session: this.session, date, uid, cls: stu.cls, group: stu.group, roll: stu.roll, nameBn: stu.nameBn, nameEn: stu.nameEn };
 
       if (!rec || rec.absent) {                                            // প্রথম IN (অথবা "দিন বন্ধ"-এ A হওয়ার পর দেরিতে আসা)
+        if (opts.only === 'OUT') return { kind: 'skip', stu, rec, changed: false, msg: 'আজ এখনো আসেনি' };
         const wasAbsent = !!(rec && rec.absent);
         const late = now.slice(0, 5) > cfg.lateAfter;
         rec = { ...base, id, absent: false, inTime: now, outTime: '', inside: true, late, cfg: { late: cfg.lateAfter, end: cfg.end }, logs: [{ type: 'IN', time: now, via, by }], by };
@@ -7247,6 +6799,7 @@ Object.assign(App, {
         return { kind: 'warn', stu, rec, changed: false, msg: `এইমাত্র স্ক্যান হয়েছে (${cfg.gapMin} মিনিটের মধ্যে) — আবার এন্ট্রি হয়নি` };
       }
       const type = rec.inside ? 'OUT' : 'IN';
+      if (opts.only && type !== opts.only) return { kind: 'skip', stu, rec, changed: false, msg: type === 'OUT' ? 'আগেই ভেতরে আছে' : 'আগেই বাইরে' };
       rec.logs.push({ type, time: now, via, by });
       if (type === 'OUT') { rec.outTime = now; rec.inside = false; } else { rec.inside = true; rec.outTime = ''; }
       rec.by = by;
@@ -7261,7 +6814,7 @@ Object.assign(App, {
       if (this._gateBusy) return;
       this._gateBusy = true;
       try {
-        const uid = this.parseQrUid(text);
+        const uid = this._gateUid(text);
         const res = await this.gateRecord(uid, via, { raw: text });
         if (!res) return;                                                   // অনুমতি না থাকলে গার্ড আগেই বার্তা দিয়েছে
         this.beep(res.kind !== 'error' && res.kind !== 'warn');
@@ -7354,7 +6907,7 @@ Object.assign(App, {
     },
     async saveGateConfig() {
       const v = (id) => (byId(id) || {}).value;
-      const cfg = { start: v('gate-cfg-start'), lateAfter: v('gate-cfg-late'), end: v('gate-cfg-end'), earlyLeave: v('gate-cfg-early'), gapMin: parseFloat(v('gate-cfg-gap')), mode: v('gate-cfg-mode') };
+      const cfg = { start: v('gate-cfg-start'), lateAfter: v('gate-cfg-late'), end: v('gate-cfg-end'), earlyLeave: v('gate-cfg-early'), gapMin: parseFloat(v('gate-cfg-gap')), mode: v('gate-cfg-mode'), waTemplate: String(v('gate-cfg-wa') || '').trim() };
       const hm = /^\d{2}:\d{2}$/;
       if (![cfg.start, cfg.lateAfter, cfg.end].every(x => hm.test(x || ''))) return this.toast('স্কুলের তিনটি সময়ই দিন (যেমন ১০:০০)।', 'warn');
       if (!(cfg.start <= cfg.lateAfter && cfg.lateAfter < cfg.end)) return this.toast('সময়ের ক্রম ঠিক নয়: শুরু ≤ দেরির সীমা < স্কুল শেষ হতে হবে।', 'warn');
@@ -7477,9 +7030,9 @@ Object.assign(App, {
           <div class="text-sm font-bold mt-1">${this.esc(res.msg || '')}</div>${times}
         </div></div>`;
     },
-    _gateData() {
+    _gateData(dateArg) {
       const cls = (byId('gate-f-class') || {}).value || 'ALL';
-      const date = this.gateDate();
+      const date = dateArg || this.gateDate();
       const roster = (this.students || []).filter(s => s.session === this.session && (cls === 'ALL' || s.cls === cls))
         .sort((a, b) => Number(a.cls) - Number(b.cls) || String(a.group).localeCompare(b.group) || a.roll - b.roll);
       const recs = new Map(this.gatelog.filter(r => r.session === this.session && r.date === date).map(r => [r.uid, r]));
@@ -7502,10 +7055,11 @@ Object.assign(App, {
         if (!adm.contains(document.activeElement)) {
           const set = (id, v) => { const e = byId(id); if (e) e.value = v; };
           set('gate-cfg-start', cfg.start); set('gate-cfg-late', cfg.lateAfter); set('gate-cfg-end', cfg.end);
-          set('gate-cfg-early', cfg.earlyLeave); set('gate-cfg-gap', cfg.gapMin); set('gate-cfg-mode', cfg.mode);
+          set('gate-cfg-early', cfg.earlyLeave); set('gate-cfg-gap', cfg.gapMin); set('gate-cfg-mode', cfg.mode); set('gate-cfg-wa', cfg.waTemplate);
         }
       }
       const d = this._gateData();
+      this.renderGateBulk(); this.renderGateHistory();
       const kpi = byId('gate-kpi');
       if (kpi) {
         const k = (n, label, cls) => `<div class="rounded-xl p-3 text-center ${cls}"><div class="text-2xl font-extrabold">${this.bnNum(n)}</div><div class="text-[11px] font-bold">${label}</div></div>`;
@@ -7534,8 +7088,110 @@ Object.assign(App, {
         }).join('') || '<tr><td colspan="10" class="p-4 text-center text-slate-400">এই তালিকায় কেউ নেই</td></tr>';
       }
     },
-    exportGateExcel() {
-      const d = this._gateData();
+
+    /* ---------- ক্লাস-তালিকা থেকে একসাথে হাজিরা (স্ক্যানার কাজ না করলে) ---------- */
+    _gateBulkSel: new Set(),
+    _gateBulkStudents() {
+      const cls = (byId('gate-b-class') || {}).value, grp = (byId('gate-b-group') || {}).value;
+      if (!cls) return [];
+      return (this.students || []).filter(s => s.session === this.session && s.cls === cls && (!grp || grp === 'ALL' || s.group === grp))
+        .sort((a, b) => String(a.group).localeCompare(b.group) || a.roll - b.roll);
+    },
+    gateBulkClassChange() {
+      const cls = (byId('gate-b-class') || {}).value, g = byId('gate-b-group');
+      if (g) {
+        const opts = cls ? ['6', '7', '8'].includes(cls) ? ['General'] : ['ALL', 'Science', 'Humanities', 'Business Studies'] : [];
+        g.innerHTML = opts.map(v => `<option value="${v}">${v === 'ALL' ? 'সকল বিভাগ' : GROUP_LABELS_BN[v] || v}</option>`).join('');
+      }
+      this._gateBulkSel = new Set();
+      this.renderGateBulk();
+    },
+    renderGateBulk() {
+      const box = byId('gate-bulk-list'); if (!box) return;
+      const list = this._gateBulkStudents();
+      if (!list.length) { box.innerHTML = '<div class="text-xs text-slate-400 p-2">শ্রেণী বাছুন — ওই শ্রেণীর শিক্ষার্থীর তালিকা এখানে আসবে</div>'; this._gateBulkCount(); return; }
+      const date = this.gateDate();
+      const recs = new Map(this.gatelog.filter(r => r.session === this.session && r.date === date).map(r => [r.uid, r]));
+      box.innerHTML = list.map(s => {
+        const r = recs.get(s.uid);
+        const st = !r || r.absent ? ['আসেনি', 'bg-rose-100 text-rose-800'] : r.inside ? ['ভেতরে', 'bg-emerald-100 text-emerald-800'] : ['বাইরে', 'bg-cyan-100 text-cyan-800'];
+        return `<label class="flex items-center gap-2 px-1.5 py-0.5 text-[11px] leading-tight border-b border-slate-100 dark:border-slate-800 cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800/60">
+          <input type="checkbox" class="shrink-0" ${this._gateBulkSel.has(s.uid) ? 'checked' : ''} onchange="App.gateBulkToggle(${this.esc(JSON.stringify(s.uid))}, this.checked)" />
+          <span class="w-6 text-right font-mono shrink-0">${s.roll}</span>
+          <span class="flex-1 truncate font-bold">${this.esc(s.nameBn)}</span>
+          <span class="px-1.5 rounded font-bold shrink-0 ${st[1]}">${st[0]}</span>
+          <span class="w-[88px] text-right font-mono shrink-0 text-slate-500">${r && !r.absent ? this.esc(r.inTime.slice(0, 5)) + (r.outTime ? '→' + this.esc(r.outTime.slice(0, 5)) : '') : ''}</span></label>`;
+      }).join('');
+      this._gateBulkCount();
+    },
+    _gateBulkCount() { const c = byId('gate-bulk-count'); if (c) c.textContent = `বাছাই: ${this.bnNum(this._gateBulkSel.size)} জন`; },
+    gateBulkToggle(uid, on) { if (on) this._gateBulkSel.add(uid); else this._gateBulkSel.delete(uid); this._gateBulkCount(); },
+    gateBulkAll(on) { this._gateBulkSel = on ? new Set(this._gateBulkStudents().map(s => s.uid)) : new Set(); this.renderGateBulk(); },
+    gateBulkNotYet() {
+      const date = this.gateDate();
+      const have = new Set(this.gatelog.filter(r => r.session === this.session && r.date === date && !r.absent).map(r => r.uid));
+      this._gateBulkSel = new Set(this._gateBulkStudents().filter(s => !have.has(s.uid)).map(s => s.uid));
+      this.renderGateBulk();
+    },
+    async gateBulk(type) {
+      const uids = Array.from(this._gateBulkSel);
+      if (!uids.length) return this.toast('আগে তালিকা থেকে এক বা একাধিক শিক্ষার্থী বাছুন।', 'warn');
+      let n = 0, skip = 0;
+      for (const uid of uids) {
+        const r = await this.gateRecord(uid, 'Bulk', { force: true, only: type });
+        if (!r) return;                                                     // অনুমতি না থাকলে গার্ড বার্তা দিয়েছে
+        if (r.changed) n++; else skip++;
+      }
+      this._gateBulkSel = new Set();
+      this.toast(`${this.bnNum(n)} জনের ${type === 'IN' ? 'আসা (IN)' : 'যাওয়া (OUT)'} নথিভুক্ত হয়েছে${skip ? ` — ${this.bnNum(skip)} জন বাদ (আগেই ${type === 'IN' ? 'ভেতরে' : 'বাইরে/আসেনি'})` : ''}।`);
+      if (n) this.logAudit('গেট হাজিরা', 'ক্লাস-তালিকা থেকে একসাথে ' + type, `${this.gateDate()} — ${n} জন`);
+      this.renderGate();
+    },
+
+    /* ---------- সংরক্ষিত গেট হাজিরা — তারিখ অনুযায়ী (যেকোনো দিনের) ---------- */
+    renderGateHistory() {
+      const body = byId('gate-hist-body'); if (!body) return;
+      const mEl = byId('gate-h-month');
+      if (mEl && !mEl.value) mEl.value = this.gateDate().slice(0, 7);
+      const month = mEl ? mEl.value : '';
+      const by = new Map();
+      this.gatelog.forEach(r => {
+        if (r.session !== this.session || !r.date || (month && !r.date.startsWith(month))) return;
+        const o = by.get(r.date) || { date: r.date, here: 0, late: 0, early: 0, absent: 0, scans: 0 };
+        if (r.absent) o.absent++; else { o.here++; if (r.late) o.late++; if (this._gateIsEarly(r)) o.early++; o.scans += (r.logs || []).length; }
+        by.set(r.date, o);
+      });
+      const days = Array.from(by.values()).sort((a, b) => b.date.localeCompare(a.date));
+      const wd = ['রবি', 'সোম', 'মঙ্গল', 'বুধ', 'বৃহস্পতি', 'শুক্র', 'শনি'];
+      const canDel = this.can(['edit:gate', 'delete']);
+      body.innerHTML = days.map(o => `<tr class="border-b border-slate-100 dark:border-slate-800">
+        <td class="px-1.5 py-0.5 font-mono">${o.date} <span class="text-slate-400">${wd[new Date(o.date + 'T00:00:00').getDay()]}</span></td>
+        <td class="px-1.5 py-0.5 text-center font-bold text-emerald-700">${this.bnNum(o.here)}</td><td class="px-1.5 py-0.5 text-center">${this.bnNum(o.late)}</td>
+        <td class="px-1.5 py-0.5 text-center">${this.bnNum(o.early)}</td><td class="px-1.5 py-0.5 text-center text-rose-700">${this.bnNum(o.absent)}</td>
+        <td class="px-1.5 py-0.5 text-right whitespace-nowrap">
+          <button type="button" class="text-blue-700 font-bold" onclick="App.gateViewDay('${o.date}')">দেখুন</button>
+          <button type="button" class="ml-2 text-emerald-700 font-bold" onclick="App.exportGateExcel('${o.date}')">Excel</button>
+          ${canDel ? `<button type="button" class="ml-2 text-rose-600 font-bold" onclick="App.gateDeleteDay('${o.date}')">মুছুন</button>` : ''}</td></tr>`).join('')
+        || '<tr><td colspan="6" class="p-3 text-center text-slate-400">এই মাসে কোনো গেট হাজিরা সংরক্ষিত নেই</td></tr>';
+      const cnt = byId('gate-hist-count'); if (cnt) cnt.textContent = `${this.bnNum(days.length)} দিন`;
+    },
+    gateViewDay(date) {
+      const el = byId('gate-date'); if (el) el.value = date;
+      this.renderGate();
+      const top = byId('tab-gate'); if (top && top.scrollIntoView) top.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    },
+    async gateDeleteDay(date) {
+      const list = this.gatelog.filter(r => r.session === this.session && r.date === date);
+      if (!list.length) return;
+      const ok = await this.confirmBox(`${date} তারিখের সব গেট হাজিরা (${this.bnNum(list.length)}টি রেকর্ড) মোছা হবে। এটি ফেরানো যাবে না। নিশ্চিত?`, { title: 'দিনের গেট হাজিরা মোছা', icon: '🗑', danger: true, confirmText: 'হ্যাঁ, মুছুন' });
+      if (!ok) return;
+      for (const r of list) await this.db.delete('gatelog', r.id);
+      this.gatelog = this.gatelog.filter(r => !list.includes(r));
+      this.logAudit('গেট হাজিরা', 'দিনের গেট হাজিরা মোছা', `${date} — ${list.length}টি রেকর্ড`);
+      this.renderGate();
+    },
+    exportGateExcel(dateArg) {
+      const d = this._gateData(dateArg);
       const stat = (r) => !r ? 'Not yet' : r.absent ? 'Absent' : r.late ? 'Late' : 'Present';
       const rows = d.rows.map(({ s, r }) => ({ Date: d.date, Class: s.cls, Group: s.group, Roll: s.roll, UID: s.uid, Name: s.nameBn, Status: stat(r),
         In: r ? r.inTime : '', Out: r ? r.outTime : '', Inside: r && !r.absent ? (r.inside ? 'Yes' : 'No') : '', EarlyLeave: this._gateIsEarly(r) ? 'Yes' : '', Scans: r && r.logs ? r.logs.length : 0 }));
@@ -7556,6 +7212,8 @@ Object.assign(App, {
 
   /* ---------- অনুমতি-গার্ড (ধাপ ১-এর ব্যবস্থায়) ---------- */
   App._guardMethod('gateRecord', { keys: ['edit:gate'], module: 'গেট হাজিরা', action: 'গেট স্ক্যান', noLog: true });
+  App._guardMethod('gateBulk', { keys: ['edit:gate'], module: 'গেট হাজিরা', action: 'ক্লাস-তালিকা থেকে একসাথে', noLog: true });
+  App._guardMethod('gateDeleteDay', { keys: ['edit:gate', 'delete'], module: 'গেট হাজিরা', action: 'দিনের গেট হাজিরা মোছা', noLog: true });
   App._guardMethod('gateManualPick', { keys: ['edit:gate'], module: 'গেট হাজিরা', action: 'হাতে এন্ট্রি', noLog: true });
   App._guardMethod('gateDayClose', { keys: ['edit:gate', 'settings'], module: 'গেট হাজিরা', action: 'দিন বন্ধ', noLog: true });
   App._guardMethod('gateUndoClose', { keys: ['edit:gate', 'settings'], module: 'গেট হাজিরা', action: 'দিন বন্ধ বাতিল', noLog: true });
@@ -7681,6 +7339,669 @@ Object.assign(App, {
       return out;
     } catch (e) { console.warn('বার্ষিক হাজিরা + গেট', e); return base; }
   };
+})();
+
+/* ==================== MODULE 15: QR-এ কোন তথ্য যাবে — চেক-মার্ক দিয়ে বাছা (ধাপ ২ক) ====================
+ * - ছয়টি QR-তৈরির জায়গার (আইডি কার্ড, প্রবেশপত্র, মার্কশিট, প্রশংসাপত্র, টিসি, ফি রসিদ) কোড বদলানো হয়নি;
+ *   generateQRDataURL বাইরে থেকে মুড়ে পেলোড নতুন করে সাজানো হয়। ডিফল্টে আগের পেলোড হুবহু একই (শুধু মার্কশিটে GPA/গ্রেড/মোট বন্ধ)।
+ * - UID ("ID:" / রসিদে "STU=") ও ধরনের চিহ্ন সবসময় থাকে — পুরোনো ছাপা কার্ড ও গেট স্ক্যানার আগের মতো চেনে।
+ * - সেটিং `users` স্টোরের '__qrcfg__' রেকর্ডে (শুধু অ্যাডমিন লেখে, সব ডিভাইসে সিঙ্ক হয়)।
+ * - বেশি লম্বা হলে চুপচাপ না কেটে সতর্কতা দেয় এবং কম-গুরুত্বের তথ্য (শেষ থেকে) বাদ দিয়ে জায়গা করে।
+ */
+(function () {
+  'use strict';
+  const byId = (id) => document.getElementById(id);
+  const SOFT = 110, HARD = 150;
+  const KINDS = {
+    idcard: { name: 'আইডি কার্ড', fixed: ['ID'], fields: [['N', 'নাম (ইংরেজি)', 1], ['C', 'শ্রেণী', 1], ['R', 'রোল', 1]] },
+    admit: { name: 'প্রবেশপত্র', fixed: ['ID', 'ADMIT'], fields: [['EXAM', 'পরীক্ষা ও শিক্ষাবর্ষ', 1], ['N', 'নাম (ইংরেজি)', 1], ['C', 'শ্রেণী', 1], ['R', 'রোল', 1]] },
+    result: { name: 'মার্কশিট (ফলাফল)', fixed: ['RESULT', 'ID'], fields: [['EIIN', 'EIIN', 1], ['Name', 'নাম (ইংরেজি)', 1], ['Class', 'শ্রেণী', 1], ['Roll', 'রোল', 1], ['Exam', 'পরীক্ষা ও শিক্ষাবর্ষ', 1], ['GPA', 'GPA', 0], ['Grade', 'গ্রেড', 0], ['Total', 'মোট নম্বর', 0]] },
+    testimonial: { name: 'প্রশংসাপত্র', fixed: ['ID', 'TESTIMONIAL'], fields: [['N', 'নাম (ইংরেজি)', 1], ['C', 'শ্রেণী', 1], ['R', 'রোল', 1], ['GPA', 'GPA', 1], ['SL', 'সিরিয়াল নম্বর', 1], ['EIIN', 'EIIN', 1], ['VC', 'যাচাই-কোড', 1]] },
+    tc: { name: 'ছাড়পত্র (টিসি)', fixed: ['ID', 'TC'], fields: [['N', 'নাম (ইংরেজি)', 1], ['C', 'শ্রেণী', 1], ['R', 'রোল', 1], ['SL', 'সিরিয়াল নম্বর', 1], ['EIIN', 'EIIN', 1], ['VC', 'যাচাই-কোড', 1]] },
+    receipt: { name: 'ফি রসিদ', fixed: ['RCPT', 'STU'], fields: [['MON', 'মাস', 1], ['PAID', 'জমা', 1], ['DUE', 'বাকি', 1], ['DT', 'তারিখ', 1], ['EIIN', 'EIIN', 1]] }
+  };
+  // শিক্ষার্থীর রেকর্ড থেকে অতিরিক্ত (ডিফল্টে বন্ধ; QR ঘন হয় — ছাপার আগে নমুনা স্ক্যান করুন)
+  const EXTRA = [['G', 'বিভাগ'], ['SES', 'শিক্ষাবর্ষ'], ['DOB', 'জন্মতারিখ'], ['BG', 'রক্তের গ্রুপ'], ['MOB', 'মোবাইল']];
+  const ASCII = (v) => String(v == null ? '' : v).replace(/[|\r\n]/g, ' ').replace(/[^\x20-\x7E]/g, '').trim();
+
+  const tokenKey = (kind, tok, idx) => {
+    if (kind === 'admit' && idx === 2) return 'EXAM';
+    const m = tok.match(/^([A-Za-z]+)[:=]/);
+    return m ? m[1] : tok;                                                  // RESULT / ADMIT / TC / TESTIMONIAL
+  };
+  const detectKind = (t) => {
+    if (/^RESULT\|/.test(t)) return 'result';
+    if (/^RCPT:/.test(t)) return 'receipt';
+    if (/^ID:[^|]+\|ADMIT\|/.test(t)) return 'admit';
+    if (/^ID:[^|]+\|TESTIMONIAL\|/.test(t)) return 'testimonial';
+    if (/^ID:[^|]+\|TC\|/.test(t)) return 'tc';
+    if (/^ID:[^|\s]+\|N:/.test(t)) return 'idcard';
+    return null;
+  };
+
+  Object.assign(App, {
+    KINDS_QR: KINDS, QR_EXTRA: EXTRA, QR_SOFT: SOFT, QR_HARD: HARD,
+    _qrCfgRec: null, _qrWarnAt: {},
+
+    /** সংরক্ষিত বা ডিফল্ট সেটিং */
+    qrCfg() {
+      const r = this._qrCfgRec || {};
+      const en = {};
+      Object.keys(KINDS).forEach(k => {
+        const have = r.en && Array.isArray(r.en[k]) ? r.en[k] : null;
+        en[k] = have || KINDS[k].fields.filter(f => f[2]).map(f => f[0]);
+      });
+      const dev = Object.assign({ on: true, name: '', phone: '', mail: '', kinds: {} }, r.dev || {});
+      return { en, dev };
+    },
+    _qrIsOn(cfg, kind, key) { return cfg.en[kind].includes(key); },
+
+    /** পুরোনো পেলোড → সেটিং অনুযায়ী নতুন পেলোড (চেনা না গেলে অপরিবর্তিত) */
+    qrRewrite(text, cfgArg, info) {
+      const t = String(text || '');
+      const kind = detectKind(t);
+      if (!kind) return t;
+      const cfg = cfgArg || this.qrCfg();
+      const K = KINDS[kind];
+      const toks = t.split('|');
+      const uidM = t.match(/(?:ID:|STU=)([^|\s]+)/);
+      const uid = uidM ? uidM[1] : '';
+      const stu = (this.students || []).find(s => s.uid === uid && s.session === this.session) || (this.students || []).find(s => s.uid === uid) || null;
+      const kept = [];                                                      // {tok, opt, label}
+      toks.forEach((tok, i) => {
+        const key = tokenKey(kind, tok, i);
+        const fld = K.fields.find(f => f[0] === key);
+        if (K.fixed.includes(key) || !fld) kept.push({ tok, opt: false, label: key });
+        else if (this._qrIsOn(cfg, kind, key)) kept.push({ tok, opt: true, label: fld[1] });
+      });
+      if (stu) EXTRA.forEach(([k, label]) => {
+        if (!this._qrIsOn(cfg, kind, k)) return;
+        const v = ASCII(k === 'G' ? stu.group : k === 'SES' ? stu.session : k === 'DOB' ? stu.dob : k === 'BG' ? stu.blood : stu.mobile);
+        if (v) kept.push({ tok: `${k}:${v}`, opt: true, label });
+      });
+      const d = cfg.dev;
+      if (d.on && d.kinds[kind] !== false) {
+        const v = [ASCII(d.name), ASCII(d.phone), ASCII(d.mail)].filter(Boolean).join(',');
+        if (v) kept.push({ tok: 'DEV:' + v, opt: true, label: 'ডেভেলপারের তথ্য' });
+      }
+      const join = () => kept.map(x => x.tok).join('|');
+      const dropped = [];
+      while (join().length > HARD) {                                       // জায়গা না হলে শেষ থেকে ঐচ্ছিক তথ্য বাদ — চুপচাপ নয়, সতর্কতাসহ
+        let i = kept.length - 1; while (i >= 0 && !kept[i].opt) i--;
+        if (i < 0) break;
+        dropped.push(kept[i].label); kept.splice(i, 1);
+      }
+      const out = join();
+      if (info) info.dropped = dropped; else this._qrNote(kind, out.length, dropped);
+      return out;
+    },
+    _qrNote(kind, len, dropped) {
+      if (!(dropped.length || len > SOFT)) return;
+      const now = Date.now();
+      if (this._qrWarnAt[kind] && now - this._qrWarnAt[kind] < 8000) return;
+      this._qrWarnAt[kind] = now;
+      const nm = KINDS[kind].name;
+      if (dropped.length) this.toast(`${nm}-এর QR-এ জায়গা কম (সীমা ${HARD} অক্ষর) — বাদ পড়েছে: ${dropped.join(', ')}। QR সেটিং থেকে অপ্রয়োজনীয় তথ্য বন্ধ করুন।`, 'warn');
+      else this.toast(`${nm}-এর QR ঘন (${len} অক্ষর) — ছোট কার্ডে স্ক্যান কঠিন হতে পারে। বড় ব্যাচ ছাপার আগে নমুনা কার্ড স্ক্যান করে দেখুন।`, 'warn');
+    },
+
+    /* ---------- সেটিং-কার্ড (ড্যাশবোর্ডে, শুধু settings-অনুমতিওয়ালা/অ্যাডমিন) ---------- */
+    _qiDraft: null,
+    renderQrInfo() {
+      const box = byId('qr-info-body'); if (!box) return;
+      const card = byId('qr-info-card');
+      if (card) card.classList.toggle('role-hidden', !this.can('settings'));
+      if (!this.can('settings')) return;
+      if (card && card.contains(document.activeElement) && this._qiDraft) return;   // লেখার সময় রিসেট নয়
+      this._qiDraft = JSON.parse(JSON.stringify(this.qrCfg()));
+      this._qiPaint();
+    },
+    _qiSample(kind) {
+      const s = (this.students || []).find(x => x.session === this.session) || { uid: '2610001', nameEn: 'Sample Student', cls: '6', roll: 1, group: 'General', session: this.session, dob: '2013-05-10', blood: 'A+', mobile: '01712345678' };
+      const eiin = (this.settings && this.settings.eiin) || '123456';
+      return {
+        idcard: `ID:${s.uid}|N:${s.nameEn}|C:${s.cls}|R:${s.roll}`,
+        admit: `ID:${s.uid}|ADMIT|Half-Yearly-${this.session}|N:${s.nameEn}|C:${s.cls}|R:${s.roll}`,
+        result: `RESULT|EIIN:${eiin}|ID:${s.uid}|Name:${s.nameEn}|Class:${s.cls}|Roll:${s.roll}|Exam:Half-Yearly-${this.session}|GPA:4.50|Grade:A|Total:520`,
+        testimonial: `ID:${s.uid}|TESTIMONIAL|N:${s.nameEn}|C:${s.cls}|R:${s.roll}|GPA:4.50|SL:101|EIIN:${eiin}|VC:AB12CD`,
+        tc: `ID:${s.uid}|TC|N:${s.nameEn}|C:${s.cls}|R:${s.roll}|SL:102|EIIN:${eiin}|VC:EF34GH`,
+        receipt: `RCPT:R-1001|STU=${s.uid}|MON=03|PAID=500|DUE=0|DT=2026-03-02|EIIN=${eiin}`
+      }[kind];
+    },
+    _qiPaint() {
+      const box = byId('qr-info-body'); const D = this._qiDraft; if (!box || !D) return;
+      const chip = (len, dropped) => `<span class="px-2 py-0.5 rounded font-bold ${dropped ? 'bg-rose-100 text-rose-800' : len > SOFT ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-800'}">${len} অক্ষর${dropped ? ` • ${dropped} তথ্য বাদ পড়বে` : len > SOFT ? ' • ঘন' : ' • ঠিক আছে'}</span>`;
+      const quiet = this.toast; this.toast = () => {};                          // প্রিভিউ আঁকার সময় সতর্কতা-টোস্ট নয়
+      let html = '';
+      try {
+        Object.keys(KINDS).forEach(k => {
+          const K = KINDS[k];
+          const info = {};
+          const after = this.qrRewrite(this._qiSample(k), D, info);
+          html += `<div class="rounded-xl border border-slate-200 dark:border-slate-700 p-3 space-y-1.5">
+            <div class="flex flex-wrap items-center justify-between gap-2"><b class="text-sm">${K.name}</b><span class="text-[11px]">${chip(after.length, (info.dropped || []).length)}</span></div>
+            <div class="flex flex-wrap gap-x-3 gap-y-1 text-[12px]">
+              <label class="opacity-70"><input type="checkbox" checked disabled /> UID${K.fixed.length > 1 ? ' + ধরন' : ''} (সবসময়)</label>
+              ${K.fields.map(f => `<label><input type="checkbox" ${D.en[k].includes(f[0]) ? 'checked' : ''} onchange="App._qiSet('${k}','${f[0]}',this.checked)" /> ${this.esc(f[1])}</label>`).join('')}
+              ${EXTRA.map(e => `<label class="text-sky-700 dark:text-sky-300"><input type="checkbox" ${D.en[k].includes(e[0]) ? 'checked' : ''} onchange="App._qiSet('${k}','${e[0]}',this.checked)" /> ${this.esc(e[1])}</label>`).join('')}
+              <label class="text-violet-700 dark:text-violet-300"><input type="checkbox" ${D.dev.kinds[k] !== false ? 'checked' : ''} onchange="App._qiDevKind('${k}',this.checked)" /> ডেভেলপারের তথ্য</label>
+            </div>
+            <div class="font-mono text-[11px] break-all text-slate-500 dark:text-slate-400">${this.esc(after)}</div></div>`;
+        });
+      } finally { this.toast = quiet; }
+      box.innerHTML = `
+        <div class="rounded-xl border border-violet-300 dark:border-violet-700 p-3 space-y-2">
+          <label class="flex items-center gap-2 text-sm font-bold"><input type="checkbox" ${D.dev.on ? 'checked' : ''} onchange="App._qiDev('on',this.checked)" /> ডেভেলপারের তথ্য QR-এ যুক্ত করুন (বন্ধ করলে কোনো QR-এ যাবে না)</label>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
+            <input class="modern-input" placeholder="নাম (ইংরেজিতে)" value="${this.esc(D.dev.name)}" oninput="App._qiDev('name',this.value)" />
+            <input class="modern-input" placeholder="ফোন" value="${this.esc(D.dev.phone)}" oninput="App._qiDev('phone',this.value)" />
+            <input class="modern-input" placeholder="ইমেইল / ওয়েবসাইট" value="${this.esc(D.dev.mail)}" oninput="App._qiDev('mail',this.value)" />
+          </div>
+          <div class="text-[11px] text-slate-500">QR-এর ভেতরে শুধু ইংরেজি/ASCII অক্ষর যায় (বাংলা বাদ পড়ে)।</div>
+        </div>${html}`;
+    },
+    _qiSet(kind, key, on) {
+      const a = this._qiDraft.en[kind]; const i = a.indexOf(key);
+      if (on && i < 0) a.push(key); if (!on && i >= 0) a.splice(i, 1);
+      this._qiPaint();
+    },
+    _qiDev(field, val) { this._qiDraft.dev[field] = val; if (field === 'on') this._qiPaint(); else this._qiPreviewOnly(); },
+    _qiDevKind(kind, on) { this._qiDraft.dev.kinds[kind] = !!on; this._qiPaint(); },
+    _qiPreviewOnly() {                                                       // টাইপ করার সময় ফোকাস না হারিয়ে শুধু প্রিভিউ লাইন হালনাগাদ
+      const quiet = this.toast; this.toast = () => {};
+      try {
+        const lines = document.querySelectorAll('#qr-info-body .font-mono');
+        Object.keys(KINDS).forEach((k, i) => { if (lines[i]) lines[i].textContent = this.qrRewrite(this._qiSample(k), this._qiDraft, {}); });
+      } finally { this.toast = quiet; }
+    },
+    async saveQrInfo() {
+      const D = this._qiDraft; if (!D) return;
+      const rec = { email: '__qrcfg__', en: D.en, dev: { on: !!D.dev.on, name: ASCII(D.dev.name), phone: ASCII(D.dev.phone), mail: ASCII(D.dev.mail), kinds: D.dev.kinds }, updatedAt: Date.now(), updatedBy: this.authInfo ? this.authInfo.email : '' };
+      await this.db.put('users', rec);
+      this._qrCfgRec = rec;
+      this.users = await this.db.getAll('users');
+      this.toast('QR-এর তথ্য-সেটিং সংরক্ষিত ও সিঙ্ক হয়েছে। এরপর যা ছাপবেন তাতে প্রযোজ্য — আগে ছাপা কার্ড আগের মতোই স্ক্যান হবে।');
+      this.logAudit('সেটিংস', 'QR-এর তথ্য-সেটিং', Object.keys(KINDS).map(k => `${KINDS[k].name}: ${D.en[k].length}টি`).join('; ') + (rec.dev.on ? '; ডেভেলপার তথ্য চালু' : '; ডেভেলপার তথ্য বন্ধ'));
+      this._qiDraft = null; this.renderQrInfo();
+    },
+    async resetQrInfo() {
+      if (!(await this.confirmBox('QR-এর তথ্য-সেটিং ডিফল্টে ফেরানো হবে (ডেভেলপারের তথ্যও মুছবে)। নিশ্চিত?', { title: 'ডিফল্টে ফেরান', icon: '↩', confirmText: 'হ্যাঁ, ফেরান' }))) return;
+      await this.db.delete('users', '__qrcfg__');
+      this._qrCfgRec = null; this.users = await this.db.getAll('users');
+      this.logAudit('সেটিংস', 'QR-এর তথ্য-সেটিং ডিফল্টে ফেরানো', '');
+      this._qiDraft = null; this.renderQrInfo();
+    }
+  });
+
+  App._guardMethod('saveQrInfo', { keys: ['settings'], module: 'সেটিংস', action: 'QR-এর তথ্য-সেটিং', noLog: true });
+  App._guardMethod('resetQrInfo', { keys: ['settings'], module: 'সেটিংস', action: 'QR-সেটিং ডিফল্টে', noLog: true });
+
+  // ছয়টি জায়গার generateQRDataURL — পেলোড সেটিং অনুযায়ী সাজিয়ে মূল ফাংশনে পাঠানো
+  const origGen = App.generateQRDataURL;
+  App.generateQRDataURL = function (text, size) {
+    let t = text;
+    try { t = this.qrRewrite(text); } catch (e) { console.warn('QR-সেটিং', e); t = text; }
+    return origGen.call(this, t, size);
+  };
+  const origLoad = App.loadAllFromDB;
+  App.loadAllFromDB = async function () {
+    await origLoad.apply(this, arguments);
+    this._qrCfgRec = (this.users || []).find(u => u && u.email === '__qrcfg__') || null;
+  };
+  const origRoles = App.applyRoles;
+  App.applyRoles = function () {
+    const r = origRoles.apply(this, arguments);
+    const c = byId('qr-info-card'); if (c) c.classList.toggle('role-hidden', !this.can('settings'));
+    return r;
+  };
+  const origSync = App.syncAllUI;
+  App.syncAllUI = function () {
+    origSync.apply(this, arguments);
+    if (this.activeTab === 'dashboard') this.renderQrInfo();
+  };
+  const origSwitch = App.switchTab;
+  App.switchTab = function (t) { const r = origSwitch.apply(this, arguments); if (this.activeTab === 'dashboard') this.renderQrInfo(); return r; };
+})();
+
+/* ==================== MODULE 16: নিরাপদ রিস্টোর + ছবির Drive-সিঙ্ক (ধাপ ৩) ====================
+ * - রিস্টোর: (১) ব্যাকআপে কত শিক্ষার্থী/নম্বর/হাজিরা তার প্রিভিউ, (২) নিশ্চিত করলে বর্তমান ডাটার স্বয়ংক্রিয় ব্যাকআপ ডাউনলোড,
+ *   (৩) মূল রিস্টোর (আগের কোড অপরিবর্তিত), (৪) ভুল হলে "আগের অবস্থায় ফেরান"।
+ * - ছবি: Drive-এর StudentPhotos ফোল্ডারে আলাদা JPEG (secure-login.js-এর Photos)। ছবি সংরক্ষণের পরে পেছনে আপলোড, ব্যর্থ হলে পরে আবার।
+ */
+(function () {
+  'use strict';
+  const byId = (id) => document.getElementById(id);
+  const stamp = () => { const d = new Date(), p = n => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}_${p(d.getHours())}-${p(d.getMinutes())}-${p(d.getSeconds())}`; };
+
+  Object.assign(App, {
+    _preRestore: null,
+    _downloadJson(name, obj) {
+      const blob = new Blob([typeof obj === 'string' ? obj : JSON.stringify(obj)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob); a.download = name; a.style.display = 'none';
+      document.body.appendChild(a); a.click();
+      setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
+    },
+    async _restorePreviewText(file, data) {
+      const cnt = async (store) => { const a = await this.db.getAll(store); return store === 'gatelog' ? a.filter(r => r.id !== '__config__').length : a.length; };
+      const rows = [['students', 'শিক্ষার্থী'], ['marks', 'নম্বরের রেকর্ড'], ['attendance', 'মাসিক হাজিরা রেকর্ড'], ['gatelog', 'গেট হাজিরা রেকর্ড'], ['fees', 'ফি রেকর্ড'], ['subjects', 'বিষয়']];
+      let fewer = false;
+      const lines = [];
+      for (const [k, label] of rows) {
+        const now = await cnt(k);
+        const has = Array.isArray(data[k]);
+        const inBk = has ? (k === 'gatelog' ? data[k].filter(r => r.id !== '__config__').length : data[k].length) : null;
+        if (has && ['students', 'marks', 'attendance'].includes(k) && inBk < now) fewer = true;
+        lines.push(`${label}: এখন ${this.bnNum(now)} → ব্যাকআপে ${has ? this.bnNum(inBk) : 'নেই (অপরিবর্তিত থাকবে)'}`);
+      }
+      const when = data.meta && (data.meta.exportedAt || data.meta.date);
+      let whenTxt = '';
+      try { whenTxt = when ? new Date(when).toLocaleString('bn-BD') : ''; } catch (e) { whenTxt = String(when || ''); }
+      return `ফাইল: ${file.name}${whenTxt ? '\nব্যাকআপ তৈরি: ' + whenTxt : ''}\n\n${lines.join('\n')}\n\n` +
+        (fewer ? '⚠ সতর্কতা: ব্যাকআপে এখনকার চেয়ে কম শিক্ষার্থী/নম্বর/হাজিরা আছে — ফাইলটি পুরোনো হতে পারে। রিস্টোর করলে এখনকার নতুন ডাটা বদলে যাবে।\n\n' : '') +
+        'নিশ্চিত করলে আগে বর্তমান ডাটার একটি ব্যাকআপ ফাইল স্বয়ংক্রিয়ভাবে ডাউনলোড হবে (ভুল হলে ফেরানো যাবে), তারপর রিস্টোর শুরু হবে।';
+    },
+    async _runRestore(inner, event) {
+      const realConfirm = this.confirmBox, realToast = this.toast;
+      let settle; const done = new Promise(r => { settle = r; });
+      this.confirmBox = async () => true;                                    // মূল ফাংশনের নিজস্ব প্রশ্ন বাদ — প্রিভিউতে আগেই নিশ্চিত হয়েছে
+      this.toast = (m, t) => { realToast.call(this, m, t); const s = String(m).normalize('NFC'); if (/রিস্টোর ও সিঙ্ক/.test(s)) settle(true); else if (/ফাইলটি সঠিক/.test(s)) settle(false); };   // NFC: মূল বার্তার 'য়' (একক কোড-পয়েন্ট) ও এই রেগেক্স একই রূপে মেলাতে
+      const timer = setTimeout(() => settle(false), 180000);
+      try { await inner.call(this, event); } catch (e) { settle(false); } finally { this.confirmBox = realConfirm; }
+      const ok = await done;
+      clearTimeout(timer); this.toast = realToast;
+      return ok;
+    },
+    _showUndoBar() {
+      let bar = byId('undo-restore-bar'); if (bar) bar.remove();
+      if (!this._preRestore) return;
+      bar = document.createElement('div');
+      bar.id = 'undo-restore-bar'; bar.className = 'no-print';
+      bar.style.cssText = 'position:fixed;left:12px;bottom:70px;z-index:2147482000;max-width:360px;background:#0f172a;color:#fff;border-radius:14px;padding:10px 12px;box-shadow:0 12px 30px -10px rgba(0,0,0,.5);font-size:12px;line-height:1.5';
+      bar.innerHTML = `<div style="font-weight:800">✔ রিস্টোর হয়েছে</div><div>ভুল হলে ১০ মিনিটের মধ্যে আগের অবস্থায় ফেরান। আগের ডাটার ফাইলও ডাউনলোড হয়েছে: <span style="font-family:monospace">${this.esc(this._preRestore.name)}</span></div>
+        <div style="margin-top:6px;display:flex;gap:8px"><button type="button" id="undo-restore-btn" style="background:#f59e0b;color:#111;font-weight:800;border-radius:9px;padding:5px 10px">↩ আগের অবস্থায় ফেরান</button><button type="button" id="undo-restore-x" style="border:1px solid #64748b;border-radius:9px;padding:5px 10px">বন্ধ</button></div>`;
+      document.body.appendChild(bar);
+      byId('undo-restore-btn').onclick = () => this.undoLastRestore();
+      byId('undo-restore-x').onclick = () => bar.remove();
+      setTimeout(() => { if (bar.parentNode) bar.remove(); }, 600000);
+    },
+    async undoLastRestore() {
+      const p = this._preRestore;
+      if (!p) return this.toast('ফেরানোর মতো আগের অবস্থা সংরক্ষিত নেই।', 'warn');
+      if (!(await this.confirmBox('রিস্টোরের আগের ডাটা ফিরিয়ে আনা হবে — এখনকার (রিস্টোর-করা) ডাটা বদলে যাবে। নিশ্চিত?', { title: 'আগের অবস্থায় ফেরান', icon: '↩', danger: true, confirmText: 'হ্যাঁ, ফেরান' }))) return;
+      const f = new File([p.json], 'undo-restore.json', { type: 'application/json' });
+      const ok = await this._runRestore(this._innerRestore, { target: { files: [f], value: '' } });
+      if (ok) { const bar = byId('undo-restore-bar'); if (bar) bar.remove(); this._preRestore = null; this.logAudit('ব্যাকআপ', 'রিস্টোর ফেরানো', 'আগের অবস্থায় ফেরানো হয়েছে'); }
+    },
+
+    /* ---------- ছবি: Drive-সিঙ্কের কার্ড ---------- */
+    renderPhotoSync() {
+      const card = byId('photo-sync-card'); if (!card) return;
+      card.classList.toggle('role-hidden', !this.can('edit:students'));
+      const box = byId('photo-sync-status'); if (!box || !this.can('edit:students')) return;
+      const P = this.drivePhotos;
+      if (!P) { box.textContent = 'Drive সংযোগ নেই — লগইনসহ চালালে ছবি Drive-এ জমা হবে।'; return; }
+      const total = (this.students || []).filter(s => P.isReal(s.photo)).length;
+      const pend = P.pending().length;
+      box.innerHTML = `আসল ছবি: <b>${this.bnNum(total)}</b>টি • Drive-এ জমা-বাকি: <b class="${pend ? 'text-amber-600' : 'text-emerald-600'}">${this.bnNum(pend)}</b>টি • আসল ছবি নেই (প্লেসহোল্ডার): <b>${this.bnNum(P.placeholders())}</b> জন`;
+    },
+    _photoProg(txt) { const e = byId('photo-sync-progress'); if (e) e.textContent = txt || ''; },
+    async photoUploadAll() {
+      const P = this.drivePhotos;
+      if (!P) return this.toast('Drive সংযোগ নেই — লগইনসহ চালান।', 'error');
+      const r = await P.syncPending({ force: true, onProgress: (i, n) => this._photoProg(`আপলোড হচ্ছে… ${this.bnNum(i)}/${this.bnNum(n)}`) });
+      this._photoProg('');
+      if (r.offline) return this.toast('ইন্টারনেট/Drive সংযোগ নেই — পরে আবার চেষ্টা করুন। ছবি হারায়নি।', 'warn');
+      if (r.busy) return this.toast('আপলোড চলছে — একটু অপেক্ষা করুন।', 'warn');
+      this.toast(`ছবি: ${this.bnNum(r.uploaded)}টি Drive-এ তোলা হয়েছে, ${this.bnNum(r.already)}টি আগেই ছিল${r.failed ? `, ${this.bnNum(r.failed)}টি ব্যর্থ (পরে আবার চেষ্টা হবে)` : ''}। প্লেসহোল্ডার (আসল ছবি নেই): ${this.bnNum(r.placeholders)} জন — এগুলো আপলোড হয়নি।`, r.failed ? 'warn' : undefined);
+      this.logAudit('শিক্ষার্থী', 'সব ছবি Drive-এ আপলোড', `আপলোড ${r.uploaded}, আগেই ${r.already}, ব্যর্থ ${r.failed}`);
+      this.renderPhotoSync();
+    },
+    async photoRestoreAll() {
+      const P = this.drivePhotos;
+      if (!P) return this.toast('Drive সংযোগ নেই — লগইনসহ চালান।', 'error');
+      const r = await P.restoreMissing({ onProgress: (i, n) => this._photoProg(`ছবি নামছে… ${this.bnNum(i)}/${this.bnNum(n)}`) });
+      this._photoProg('');
+      if (r.offline) return this.toast('ইন্টারনেট/Drive সংযোগ নেই — পরে আবার চেষ্টা করুন।', 'warn');
+      if (r.busy) return this.toast('অন্য একটি কাজ চলছে — একটু অপেক্ষা করুন।', 'warn');
+      this.toast(r.need ? `Drive থেকে ${this.bnNum(r.restored)}টি ছবি ফিরেছে; ${this.bnNum(r.notFound)}টি Drive-এ পাওয়া যায়নি${r.failed ? `, ${this.bnNum(r.failed)}টি ব্যর্থ` : ''}।` : 'সবার আসল ছবি আছে — নামানোর কিছু নেই।');
+      this.logAudit('শিক্ষার্থী', 'Drive থেকে ছবি ফেরানো', `ফিরেছে ${r.restored || 0}`);
+      this.renderPhotoSync();
+    }
+  });
+  App._guardMethod('photoUploadAll', { keys: ['edit:students'], module: 'শিক্ষার্থী', action: 'ছবি Drive-এ', noLog: true });
+  App._guardMethod('photoRestoreAll', { keys: ['edit:students'], module: 'শিক্ষার্থী', action: 'Drive থেকে ছবি', noLog: true });
+
+  /* ---------- নিরাপদ রিস্টোর: মূল (গার্ডেড) importFullBackup মোড়ানো ---------- */
+  const inner = App.importFullBackup;
+  App._innerRestore = inner;
+  App.importFullBackup = async function (event) {
+    const input = event && event.target;
+    const file = input && input.files && input.files[0];
+    if (!file) return inner.call(this, event);
+    if (this.authInfo && !this.isOwner(this.authInfo.email) && !this.can('restore')) return inner.call(this, event);   // গার্ড নিজে বার্তা দেবে
+    let data;
+    try {
+      data = JSON.parse(await file.text());
+      if (!data || typeof data !== 'object' || !data.meta || data.meta.app !== 'SchoolERP_BD_v5') throw new Error('format');
+    } catch (e) { try { input.value = ''; } catch (_) { /* ignore */ } return this.toast('ব্যাকআপ ফাইলটি সঠিক নয়!', 'error'); }
+    const text = await this._restorePreviewText(file, data);
+    const p = this.confirmBox(text, { title: 'ব্যাকআপ রিস্টোর — প্রিভিউ', icon: '💾', danger: true, confirmText: 'ব্যাকআপ নিয়ে রিস্টোর করুন' });
+    const m = document.querySelector('.sd-overlay .sd-msg'); if (m) m.style.whiteSpace = 'pre-line';
+    if (!(await p)) { try { input.value = ''; } catch (_) { /* ignore */ } return; }
+    try {
+      const pre = await this.buildBackupPayload();
+      const name = `AutoBackup_BeforeRestore_${stamp()}.json`;
+      this._preRestore = { json: JSON.stringify(pre), at: Date.now(), name };
+      this._downloadJson(name, this._preRestore.json);
+    } catch (e) {
+      this._preRestore = null;
+      if (!(await this.confirmBox('বর্তমান ডাটার স্বয়ংক্রিয় ব্যাকআপ নেওয়া যায়নি। তবুও রিস্টোর করবেন? (ভুল হলে ফেরানো যাবে না)', { title: 'ব্যাকআপ ব্যর্থ', icon: '⚠️', danger: true, confirmText: 'তবুও রিস্টোর' }))) return;
+    }
+    const ok = await this._runRestore(inner, event);
+    if (ok) {
+      this._showUndoBar();
+      if (this.drivePhotos) this.drivePhotos.restoreMissing().then(() => this.renderPhotoSync()).catch(() => { /* ছবি পরে */ });
+    }
+  };
+
+  /* ---------- ছবি সংরক্ষণের পরে পেছনে আপলোড, নেট ফিরলে ও নির্দিষ্ট বিরতিতে আবার ---------- */
+  const origSave = App.saveStudent;
+  App.saveStudent = async function () {
+    const r = await origSave.apply(this, arguments);
+    if (this.drivePhotos) this.drivePhotos.kick();
+    return r;
+  };
+  window.addEventListener('online', () => { if (App.drivePhotos) App.drivePhotos.kick(); });
+  setInterval(() => { if (App.drivePhotos && App.authInfo) App.drivePhotos.kick(); }, 120000);
+  const origSync = App.syncAllUI;
+  App.syncAllUI = function () { origSync.apply(this, arguments); if (this.activeTab === 'dashboard') this.renderPhotoSync(); };
+  const origSw = App.switchTab;
+  App.switchTab = function (t) { const r = origSw.apply(this, arguments); if (this.activeTab === 'dashboard') this.renderPhotoSync(); return r; };
+  const origRoles = App.applyRoles;
+  App.applyRoles = function () { const r = origRoles.apply(this, arguments); const c = byId('photo-sync-card'); if (c) c.classList.toggle('role-hidden', !this.can('edit:students')); return r; };
+})();
+
+/* ==================== MODULE 17: নম্বর ও হাজিরা লক (ধাপ ১-র ঐচ্ছিক ১.৯) ====================
+ * - অ্যাডমিন পরীক্ষা-ভিত্তিক নম্বর লক ও মাস-ভিত্তিক হাজিরা লক দিতে পারেন। লক হলে শুধু অ্যাডমিন (ও মালিক) বদলাতে পারেন।
+ * - সেটিং `users` স্টোরের '__locks__' রেকর্ডে (শুধু অ্যাডমিন লেখে, সব ডিভাইসে সিঙ্ক হয়)।
+ * - আটকানো হয় ডাটাবেস-স্তরে (_dbGate) — তাই বাল্ক/একক/দ্রুত/Excel সব পথে এবং কনসোল থেকেও।
+ */
+(function () {
+  'use strict';
+  const byId = (id) => document.getElementById(id);
+  const MONTHS = ['01', '02', '03', '04', '05', '06', '07', '08', '09', '10', '11', '12'];
+  const MONTH_BN = ['জানুয়ারি', 'ফেব্রুয়ারি', 'মার্চ', 'এপ্রিল', 'মে', 'জুন', 'জুলাই', 'আগস্ট', 'সেপ্টেম্বর', 'অক্টোবর', 'নভেম্বর', 'ডিসেম্বর'];
+
+  Object.assign(App, {
+    _locksRec: null,
+    isMarksLocked(session, exam) { const L = this._locksRec; return !!(L && L.marks && L.marks[`${session}|${exam}`]); },
+    isAttLocked(session, month) { const L = this._locksRec; return !!(L && L.att && L.att[`${session}|${month}`]); },
+    /** DB-গেট থেকে ডাকা: লক হলে বার্তা, নইলে '' */
+    _lockCheck(store, op, arg) {
+      const L = this._locksRec; if (!L) return '';
+      const m = L.marks || {}, a = L.att || {};
+      if (op === 'clear') {
+        const any = Object.values(store === 'marks' ? m : a).some(Boolean);
+        return any ? 'লক করা ডাটা আছে — শুধু অ্যাডমিন সব মুছতে পারেন।' : '';
+      }
+      const items = op === 'bulkPut' ? (arg || []) : [arg];
+      for (const it of items) {
+        if (store === 'marks') {
+          let ses, ex;
+          if (op === 'delete') { const p = String(it || '').split('_'); ses = p[0]; ex = p.slice(1, -2).join('_'); } else { ses = it && it.session; ex = it && it.exam; }
+          if (m[`${ses}|${ex}`]) return `"${ex}" পরীক্ষার নম্বর লক করা আছে — শুধু অ্যাডমিন বদলাতে পারেন।`;
+        } else if (op !== 'delete' && it && a[`${it.session}|${it.month}`]) {
+          return `${MONTH_BN[Number(it.month) - 1] || it.month} মাসের হাজিরা লক করা আছে — শুধু অ্যাডমিন বদলাতে পারেন।`;
+        }
+      }
+      return '';
+    },
+    async toggleLock(kind, key, on) {
+      if (!this.isAdmin()) return this.toast('লক শুধু অ্যাডমিন বদলাতে পারেন।', 'error');
+      const cur = this._locksRec || { email: '__locks__', marks: {}, att: {} };
+      const rec = { email: '__locks__', marks: { ...(cur.marks || {}) }, att: { ...(cur.att || {}) }, updatedAt: Date.now(), updatedBy: this.authInfo ? this.authInfo.email : '' };
+      const bucket = kind === 'marks' ? rec.marks : rec.att;
+      if (on) bucket[key] = true; else delete bucket[key];
+      await this.db.put('users', rec);
+      this._locksRec = rec; this.users = await this.db.getAll('users');
+      const [ses, name] = key.split('|');
+      this.logAudit('লক', on ? 'লক দেওয়া' : 'লক খোলা', `${kind === 'marks' ? 'নম্বর — পরীক্ষা ' + name : 'হাজিরা — ' + (MONTH_BN[Number(name) - 1] || name)} (${ses})`);
+      this.renderLocks();
+    },
+    renderLocks() {
+      const box = byId('lock-body'); if (!box) return;
+      if (!this.isAdmin()) { box.innerHTML = ''; return; }
+      const exams = new Set();
+      const sel = byId('mk-exam'); if (sel) Array.from(sel.options).forEach(o => { if (o.value) exams.add(o.value); });
+      (this.marks || []).forEach(m => { if (m.session === this.session && m.exam) exams.add(m.exam); });
+      Object.keys((this._locksRec && this._locksRec.marks) || {}).forEach(k => { if (k.startsWith(this.session + '|')) exams.add(k.split('|')[1]); });
+      const ses = this.session;
+      box.innerHTML = `<div><div class="text-xs font-extrabold mb-1">নম্বর লক — পরীক্ষা (${this.esc(ses)})</div><div class="flex flex-wrap gap-2">${
+        Array.from(exams).map(e => `<label class="px-2.5 py-1 rounded-lg border text-xs font-bold cursor-pointer ${this.isMarksLocked(ses, e) ? 'bg-rose-100 border-rose-300 text-rose-800' : 'border-slate-300 dark:border-slate-600'}"><input type="checkbox" class="mr-1" ${this.isMarksLocked(ses, e) ? 'checked' : ''} onchange="App.toggleLock('marks', ${this.esc(JSON.stringify(ses + '|' + e))}, this.checked)" />${this.isMarksLocked(ses, e) ? '🔒' : '🔓'} ${this.esc(e)}</label>`).join('') || '<span class="text-xs text-slate-400">কোনো পরীক্ষা নেই</span>'}</div></div>
+        <div><div class="text-xs font-extrabold mb-1">হাজিরা লক — মাস (${this.esc(ses)})</div><div class="flex flex-wrap gap-2">${
+        MONTHS.map((mm, i) => `<label class="px-2.5 py-1 rounded-lg border text-xs font-bold cursor-pointer ${this.isAttLocked(ses, mm) ? 'bg-rose-100 border-rose-300 text-rose-800' : 'border-slate-300 dark:border-slate-600'}"><input type="checkbox" class="mr-1" ${this.isAttLocked(ses, mm) ? 'checked' : ''} onchange="App.toggleLock('att', '${ses}|${mm}', this.checked)" />${this.isAttLocked(ses, mm) ? '🔒' : '🔓'} ${MONTH_BN[i]}</label>`).join('')}</div></div>`;
+    },
+    /** শিক্ষকের কাছে "লক করা আছে" বার্তা (অ্যাডমিন বাদে) */
+    _lockBanner(anchorId, hostBeforeId, locked, text) {
+      const old = byId(anchorId); if (old) old.remove();
+      if (!locked || this.isAdmin()) return;
+      const host = byId(hostBeforeId); if (!host) return;
+      host.insertAdjacentHTML('beforebegin', `<div id="${anchorId}" class="no-print mb-2 rounded-xl bg-rose-100 border border-rose-300 text-rose-800 text-xs font-bold p-2.5">🔒 ${this.esc(text)}</div>`);
+    }
+  });
+
+  // লোড: __locks__ রেকর্ড
+  const origLoad = App.loadAllFromDB;
+  App.loadAllFromDB = async function () {
+    await origLoad.apply(this, arguments);
+    this._locksRec = (this.users || []).find(u => u && u.email === '__locks__') || null;
+  };
+  // হাজিরা গ্রিড ও নম্বর-এন্ট্রিতে লক-বার্তা
+  const origGrid = App.loadAttendanceGrid;
+  App.loadAttendanceGrid = function () {
+    const r = origGrid.apply(this, arguments);
+    const mm = (byId('att-month') || {}).value;
+    this._lockBanner('lock-banner-att', 'att-table', this.isAttLocked(this.session, mm), `এই মাসের হাজিরা লক করা আছে — শুধু অ্যাডমিন বদলাতে পারেন।`);
+    return r;
+  };
+  const origMk = App.refreshMarkEntryView;
+  if (typeof origMk === 'function') {
+    App.refreshMarkEntryView = function () {
+      const r = origMk.apply(this, arguments);
+      const ex = (byId('mk-exam') || {}).value;
+      this._lockBanner('lock-banner-mk', 'bulk-mark-table', this.isMarksLocked(this.session, ex), `"${ex}" পরীক্ষার নম্বর লক করা আছে — শুধু অ্যাডমিন বদলাতে পারেন।`);
+      return r;
+    };
+  }
+  const origUsers = App.renderUsersPage;
+  App.renderUsersPage = function () { const r = origUsers.apply(this, arguments); this.renderLocks(); return r; };
+})();
+
+/* ==================== MODULE 18: ঐচ্ছিক সুবিধা (ধাপ ৪) ====================
+ * ১) অভিভাবককে WhatsApp বার্তা (গেটের "এখনো আসেনি / আগে ছুটি / দেরি" তালিকায়) — wa.me লিংক, বার্তার ছাঁচ গেট-সেটিংয়ে বদলানো যায়।
+ * ২) ফলাফল বিশ্লেষণ (ফলাফল ট্যাবে): বিষয়ভিত্তিক পাসের হার, GPA বিভাজন, দুর্বল শিক্ষার্থীর তালিকা, মাসভিত্তিক হাজিরার প্রবণতার চার্ট।
+ * ৩) প্রিন্টের বদলে সরাসরি PDF ডাউনলোড (হেডারের "প্রিন্ট/PDF" সুইচ; ডিফল্টে বন্ধ — আগের প্রিন্ট অপরিবর্তিত)।
+ */
+(function () {
+  'use strict';
+  const byId = (id) => document.getElementById(id);
+  const PDF_URL = 'https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js';
+  const DEF_WA = 'প্রিয় অভিভাবক, আপনার সন্তান {নাম} ({শ্রেণী}, রোল {রোল}) {তারিখ} তারিখে {অবস্থা}। — {স্কুল}';
+
+  Object.assign(App, {
+    DEF_WA,
+    /* ---------- ১) WhatsApp ---------- */
+    /** বাংলাদেশের নম্বর → wa.me-এর আন্তর্জাতিক রূপ (৮৮০১XXXXXXXXX); চেনা না গেলে '' */
+    waPhone(raw) {
+      let d = String(raw || '').replace(/[^\d]/g, '');
+      if (!d) return '';
+      if (d.startsWith('00')) d = d.slice(2);
+      if (d.startsWith('880') && d.length === 13) return d;
+      if (d.startsWith('01') && d.length === 11) return '88' + d;
+      if (d.startsWith('1') && d.length === 10) return '880' + d;
+      return d.length >= 10 && d.length <= 15 ? d : '';
+    },
+    waMessage(stu, rec, kind) {
+      const tpl = ((this._gateCfgRec && this._gateCfgRec.waTemplate) || '').trim() || DEF_WA;
+      const date = (() => { try { return new Date(this.gateDate() + 'T00:00:00').toLocaleDateString('bn-BD', { day: 'numeric', month: 'long', year: 'numeric' }); } catch (e) { return this.gateDate(); } })();
+      const status = kind === 'early' ? `স্কুল ছুটির আগে (${(rec && rec.outTime ? rec.outTime.slice(0, 5) : '')}-এ) বের হয়ে গেছে`
+        : kind === 'late' ? `দেরিতে (${(rec && rec.inTime ? rec.inTime.slice(0, 5) : '')}-এ) স্কুলে এসেছে` : 'স্কুলে অনুপস্থিত';
+      const school = (this.settings && (this.settings.nameBn || this.settings.nameEn)) || '';
+      const map = { 'নাম': stu.nameBn, 'শ্রেণী': CLASS_LABELS_BN[stu.cls] || stu.cls, 'রোল': this.bnNum(stu.roll), 'তারিখ': date, 'অবস্থা': status, 'সময়': rec ? (rec.inTime || '') : '', 'স্কুল': school };
+      return tpl.replace(/\{([^}]+)\}/g, (m, k) => (k in map ? map[k] : m));
+    },
+    waLink(stu, rec, kind) {
+      const ph = this.waPhone(stu.mobile);
+      return ph ? `https://wa.me/${ph}?text=${encodeURIComponent(this.waMessage(stu, rec, kind))}` : '';
+    },
+    /** গেট-তালিকার সারিতে WhatsApp বোতাম যোগ (রেন্ডারের পরে) */
+    _gateAddWa() {
+      const view = (byId('gate-f-view') || {}).value;
+      const kind = { notyet: 'absent', early: 'early', late: 'late' }[view];
+      const head = byId('gate-thead'), body = byId('gate-table-body');
+      if (!kind || !head || !body) return;
+      const hr = head.querySelector('tr'); if (hr && !hr.querySelector('.wa-th')) hr.insertAdjacentHTML('beforeend', '<th class="p-2 wa-th no-print">WhatsApp</th>');
+      const date = this.gateDate();
+      body.querySelectorAll('tr').forEach(tr => {
+        const uid = (tr.children[3] || {}).textContent; if (!uid || tr.querySelector('.wa-td')) return;
+        const stu = (this.students || []).find(s => s.uid === uid.trim() && s.session === this.session); if (!stu) return;
+        const rec = this.gatelog.find(r => r.id === this._gateId(date, stu.uid)) || null;
+        const link = this.waLink(stu, rec, kind);
+        tr.insertAdjacentHTML('beforeend', `<td class="p-2 wa-td no-print text-center">${link ? `<a href="${link}" target="_blank" rel="noopener" class="px-2 py-0.5 rounded-lg bg-green-600 text-white font-bold">💬 পাঠান</a>` : '<span class="text-slate-400" title="শিক্ষার্থীর মোবাইল নম্বর নেই">—</span>'}</td>`);
+      });
+    },
+
+    /* ---------- ২) ফলাফল বিশ্লেষণ ---------- */
+    /** খাঁটি হিসাব: computeClassResults-এর আউটপুট → পরিসংখ্যান (পরীক্ষাযোগ্য) */
+    analyzeResults(data) {
+      const results = (data && data.results) || [];
+      const total = results.length, passed = results.filter(r => r.passed).length;
+      const bucket = (r) => !r.passed ? 'F' : r.gpa >= 5 ? 'A+' : r.gpa >= 4 ? 'A' : r.gpa >= 3.5 ? 'A-' : r.gpa >= 3 ? 'B' : r.gpa >= 2 ? 'C' : 'D';
+      const dist = { 'A+': 0, 'A': 0, 'A-': 0, 'B': 0, 'C': 0, 'D': 0, 'F': 0 };
+      results.forEach(r => { dist[bucket(r)]++; });
+      const subs = new Map();
+      results.forEach(r => (r.subDetails || []).forEach(d => {
+        const code = d.sub && d.sub.code; if (code == null) return;
+        const o = subs.get(code) || { code, name: d.sub.name || String(code), appeared: 0, passed: 0, sum: 0 };
+        o.appeared++; if (d.passed) o.passed++; o.sum += Number(d.total) || 0;
+        subs.set(code, o);
+      }));
+      const subjectStats = Array.from(subs.values()).map(o => ({ ...o, rate: o.appeared ? (o.passed / o.appeared) * 100 : 0, avg: o.appeared ? o.sum / o.appeared : 0 })).sort((a, b) => a.rate - b.rate);
+      const weak = results.filter(r => !r.passed || r.gpa < 2.5).map(r => ({
+        roll: r.stu ? r.stu.roll : (r.roll || ''), name: r.stu ? r.stu.nameBn : (r.name || ''), uid: r.stu ? r.stu.uid : (r.uid || ''),
+        gpa: r.gpa, failed: r.failedCount || 0, failedSubs: (r.subDetails || []).filter(d => !d.passed).map(d => (d.sub && d.sub.name) || '')
+      })).sort((a, b) => b.failed - a.failed || a.gpa - b.gpa);
+      const avgGpa = passed ? results.filter(r => r.passed).reduce((s, r) => s + r.gpa, 0) / passed : 0;
+      return { total, passed, failed: total - passed, passRate: total ? (passed / total) * 100 : 0, avgGpa, dist, subjectStats, weak };
+    },
+    /** মাসভিত্তিক হাজিরার হার (সংরক্ষিত P/A থেকে) — এক শ্রেণী-বিভাগের */
+    attendanceTrend(cls, grp) {
+      const out = [];
+      (this.attendance || []).filter(a => a.session === this.session && a.cls === cls && (grp === 'ALL' || a.grp === grp)).forEach(a => {
+        let p = 0, ab = 0;
+        Object.values(a.records || {}).forEach(days => Object.values(days || {}).forEach(v => { if (v === 'P') p++; else if (v === 'A') ab++; }));
+        if (p + ab > 0) out.push({ month: a.month, rate: (p / (p + ab)) * 100, p, a: ab });
+      });
+      const m = new Map(); out.forEach(o => { const x = m.get(o.month) || { month: o.month, p: 0, a: 0 }; x.p += o.p; x.a += o.a; m.set(o.month, x); });
+      return Array.from(m.values()).map(x => ({ month: x.month, rate: (x.p / (x.p + x.a)) * 100, p: x.p, a: x.a })).sort((a, b) => a.month.localeCompare(b.month));
+    },
+    renderResultAnalysis() {
+      const box = byId('res-analysis-body'); if (!box) return;
+      const mode = (byId('res-mode') || {}).value || 'Half-Yearly', cls = (byId('res-class') || {}).value || '6', grp = (byId('res-group') || {}).value || 'General';
+      let data;
+      try { data = this.computeClassResults(cls, grp, mode); } catch (e) { box.innerHTML = '<div class="text-xs text-rose-600">ফলাফল হিসাব করা যায়নি।</div>'; return; }
+      const A = this.analyzeResults(data);
+      if (!A.total) { box.innerHTML = '<div class="text-xs text-slate-400">এই শ্রেণী/বিভাগে কোনো শিক্ষার্থী নেই।</div>'; return; }
+      const bar = (pct, color) => `<div class="h-3 rounded bg-slate-200 dark:bg-slate-700 overflow-hidden"><div class="h-3 rounded" style="width:${Math.max(0, Math.min(100, pct)).toFixed(1)}%;background:${color}"></div></div>`;
+      const colors = { 'A+': '#059669', 'A': '#10b981', 'A-': '#14b8a6', 'B': '#0ea5e9', 'C': '#f59e0b', 'D': '#f97316', 'F': '#e11d48' };
+      const maxD = Math.max(1, ...Object.values(A.dist));
+      const tr = this.attendanceTrend(cls, grp);
+      const MONTH_BN = ['জানু', 'ফেব্রু', 'মার্চ', 'এপ্রি', 'মে', 'জুন', 'জুলা', 'আগ', 'সেপ্টে', 'অক্টো', 'নভে', 'ডিসে'];
+      const W = 360, H = 130, pad = 22;
+      const pts = tr.map((p, i) => [pad + (tr.length > 1 ? (i * (W - 2 * pad)) / (tr.length - 1) : (W - 2 * pad) / 2), H - pad - (p.rate / 100) * (H - 2 * pad)]);
+      const svg = tr.length ? `<svg viewBox="0 0 ${W} ${H}" class="w-full max-w-md" role="img" aria-label="মাসভিত্তিক হাজিরার প্রবণতা">
+          <line x1="${pad}" y1="${H - pad}" x2="${W - pad}" y2="${H - pad}" stroke="#94a3b8" stroke-width="1"/><line x1="${pad}" y1="${pad}" x2="${pad}" y2="${H - pad}" stroke="#94a3b8" stroke-width="1"/>
+          <polyline fill="none" stroke="#0ea5e9" stroke-width="2.5" points="${pts.map(p => p.join(',')).join(' ')}"/>
+          ${pts.map((p, i) => `<circle cx="${p[0]}" cy="${p[1]}" r="3.5" fill="#0ea5e9"/><text x="${p[0]}" y="${p[1] - 7}" font-size="9" text-anchor="middle" fill="currentColor">${tr[i].rate.toFixed(0)}%</text><text x="${p[0]}" y="${H - 6}" font-size="9" text-anchor="middle" fill="currentColor">${MONTH_BN[Number(tr[i].month) - 1] || tr[i].month}</text>`).join('')}</svg>` : '<div class="text-xs text-slate-400">এই শ্রেণীর কোনো মাসের সংরক্ষিত হাজিরা নেই।</div>';
+      box.innerHTML = `
+        <div class="grid grid-cols-2 md:grid-cols-4 gap-2 text-center text-xs font-bold">
+          <div class="rounded-xl p-3 bg-slate-100 dark:bg-slate-800"><div class="text-xl font-extrabold">${this.bnNum(A.total)}</div>মোট</div>
+          <div class="rounded-xl p-3 bg-emerald-100 text-emerald-800"><div class="text-xl font-extrabold">${this.bnNum(A.passed)}</div>উত্তীর্ণ</div>
+          <div class="rounded-xl p-3 bg-rose-100 text-rose-800"><div class="text-xl font-extrabold">${this.bnNum(A.failed)}</div>অকৃতকার্য</div>
+          <div class="rounded-xl p-3 bg-sky-100 text-sky-800"><div class="text-xl font-extrabold">${this.bnNum(A.passRate.toFixed(1))}%</div>পাসের হার • গড় GPA ${this.bnNum(A.avgGpa.toFixed(2))}</div></div>
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+          <div><div class="text-xs font-extrabold mb-1.5">GPA বিভাজন</div>${Object.keys(A.dist).map(k => `<div class="flex items-center gap-2 text-[11px] mb-1"><span class="w-8 font-bold">${k}</span><div class="flex-1">${bar((A.dist[k] / maxD) * 100, colors[k])}</div><span class="w-8 text-right font-bold">${this.bnNum(A.dist[k])}</span></div>`).join('')}</div>
+          <div><div class="text-xs font-extrabold mb-1.5">বিষয়ভিত্তিক পাসের হার (কম থেকে বেশি)</div><div class="max-h-60 overflow-y-auto pr-1">${A.subjectStats.map(s => `<div class="mb-1.5"><div class="flex justify-between text-[11px]"><span class="font-bold truncate">${this.esc(s.name)}</span><span>${this.bnNum(s.rate.toFixed(1))}% (${this.bnNum(s.passed)}/${this.bnNum(s.appeared)})</span></div>${bar(s.rate, s.rate < 70 ? '#e11d48' : s.rate < 90 ? '#f59e0b' : '#10b981')}</div>`).join('') || '<div class="text-xs text-slate-400">বিষয়ের তথ্য নেই</div>'}</div></div>
+        </div>
+        <div><div class="text-xs font-extrabold mb-1.5">দুর্বল শিক্ষার্থী (অকৃতকার্য বা GPA ২.৫-এর নিচে) — ${this.bnNum(A.weak.length)} জন</div>
+          <div class="overflow-x-auto max-h-64 overflow-y-auto rounded-xl border border-slate-200 dark:border-slate-700"><table class="w-full text-[11px]"><thead class="sticky top-0 bg-slate-100 dark:bg-slate-800"><tr><th class="p-1.5 text-left">রোল</th><th class="p-1.5 text-left">নাম</th><th class="p-1.5">GPA</th><th class="p-1.5">ফেল বিষয়</th><th class="p-1.5 text-left">কোন কোন বিষয়ে</th></tr></thead><tbody>${
+            A.weak.map(w => `<tr class="border-b border-slate-100 dark:border-slate-800"><td class="p-1.5">${this.esc(w.roll)}</td><td class="p-1.5 font-bold">${this.esc(w.name)}</td><td class="p-1.5 text-center">${(w.gpa || 0).toFixed(2)}</td><td class="p-1.5 text-center">${this.bnNum(w.failed)}</td><td class="p-1.5">${this.esc(w.failedSubs.join(', '))}</td></tr>`).join('') || '<tr><td colspan="5" class="p-3 text-center text-slate-400">কেউ দুর্বল তালিকায় নেই 🎉</td></tr>'}</tbody></table></div></div>
+        <div><div class="text-xs font-extrabold mb-1.5">মাসভিত্তিক হাজিরার প্রবণতা (সংরক্ষিত হাজিরা থেকে, উপস্থিত ÷ (উপস্থিত+অনুপস্থিত))</div>${svg}</div>`;
+    },
+
+    /* ---------- ৩) PDF ডাউনলোড ---------- */
+    pdfMode() { try { return localStorage.getItem('serp_pdf') === '1'; } catch (e) { return false; } },
+    togglePdfMode() {
+      const on = !this.pdfMode();
+      try { if (on) localStorage.setItem('serp_pdf', '1'); else localStorage.removeItem('serp_pdf'); } catch (e) { /* ignore */ }
+      this._paintPdfBtn();
+      this.toast(on ? 'প্রিন্ট বোতাম এখন সরাসরি PDF ফাইল ডাউনলোড করবে।' : 'আগের মতো ব্রাউজারের প্রিন্ট চালু।');
+    },
+    _paintPdfBtn() {
+      const b = byId('pdf-mode-btn'); if (!b) return;
+      const on = this.pdfMode();
+      b.setAttribute('aria-pressed', String(on));
+      const t = byId('pdf-mode-text'); if (t) t.textContent = on ? 'PDF মোড' : 'প্রিন্ট মোড';
+      const i = byId('pdf-mode-ic'); if (i) i.textContent = on ? '⬇' : '🖨';
+    },
+    async _ensurePdfLib() {
+      if (typeof window.html2pdf === 'function') return true;
+      if (typeof this._loadScript === 'function') { try { await this._loadScript(PDF_URL); } catch (e) { /* নিচে যাচাই */ } }
+      return typeof window.html2pdf === 'function';
+    },
+    async downloadPdf(html, name, landscape) {
+      if (!(await this._ensurePdfLib())) { this.toast('PDF লাইব্রেরি লোড হয়নি — ইন্টারনেট দেখুন, অথবা হেডারের সুইচ দিয়ে প্রিন্ট মোডে ফিরুন।', 'error'); return false; }
+      const stage = byId('print-stage');
+      const prevHtml = stage.innerHTML, prevStyle = stage.getAttribute('style');
+      stage.innerHTML = html;
+      stage.style.cssText = `display:block !important;position:absolute;left:-10000px;top:0;width:${landscape ? '287mm' : '200mm'};background:#fff;color:#000`;
+      try {
+        const imgs = Array.from(stage.querySelectorAll('img'));
+        await Promise.all(imgs.map(img => img.complete ? Promise.resolve() : new Promise(r => { img.onload = r; img.onerror = r; })));
+        if (document.fonts && document.fonts.ready) { try { await document.fonts.ready; } catch (e) { /* ignore */ } }
+        if (stage.querySelector('[data-ms-fit]') && typeof this.fitMarksheetPages === 'function') this.fitMarksheetPages(stage);
+        await window.html2pdf().set({
+          margin: [5, 5, 5, 5], filename: name, image: { type: 'jpeg', quality: 0.95 },
+          html2canvas: { scale: 2, useCORS: true, backgroundColor: '#ffffff' },
+          jsPDF: { unit: 'mm', format: 'a4', orientation: landscape ? 'landscape' : 'portrait' },
+          pagebreak: { mode: ['css', 'legacy'] }
+        }).from(stage).save();
+        this.toast('PDF ফাইল ডাউনলোড হয়েছে।');
+        return true;
+      } catch (e) {
+        console.warn('PDF', e); this.toast('PDF তৈরি করা যায়নি — প্রিন্ট মোডে ফিরে ব্রাউজারের প্রিন্ট থেকে "PDF হিসেবে সংরক্ষণ" করুন।', 'error'); return false;
+      } finally {
+        stage.innerHTML = prevHtml;
+        if (prevStyle === null) stage.removeAttribute('style'); else stage.setAttribute('style', prevStyle);
+      }
+    }
+  });
+
+  // printHTML: PDF মোড চালু থাকলে window.print-এর বদলে PDF (অনুমতি ও লগ আগের মতো); বন্ধ থাকলে অপরিবর্তিত
+  const origPrint = App.printHTML;
+  App.printHTML = function (html, landscape) {
+    if (!this.pdfMode()) return origPrint.apply(this, arguments);
+    if (this.authInfo && !this.can('print')) return origPrint.apply(this, arguments);          // গার্ড নিজেই আটকাবে ও বার্তা দেবে
+    const tab = (this.activeTab || 'print').replace(/[^a-z0-9]/gi, '');
+    const name = `${tab}_${new Date().toISOString().slice(0, 10)}.pdf`;
+    if (this.authInfo) this.logAudit('প্রিন্ট', 'PDF ডাউনলোড', name);
+    return this.downloadPdf(html, name, !!landscape);
+  };
+  // গেট-তালিকা রেন্ডারের পরে WhatsApp বোতাম
+  const origGate = App.renderGate;
+  App.renderGate = function () { const r = origGate.apply(this, arguments); try { this._gateAddWa(); } catch (e) { console.warn('wa', e); } return r; };
+  document.addEventListener('DOMContentLoaded', () => App._paintPdfBtn());
 })();
 
 /* ==================== বুট-কভার সরানো ====================

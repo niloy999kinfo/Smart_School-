@@ -7,6 +7,10 @@
   <meta name="robots" content="noindex,nofollow" />
   <meta name="author" content="Niloy (নিলয়)" />
   <meta name="theme-color" content="#1e3a8a" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="apple-touch-icon" href="icon-192.png" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
   <script>
     /* রঙের থিম: ডিভাইসের নিজস্ব পছন্দ (serp_color) পেজ আঁকার আগেই বসানো, যাতে রং ঝলকে না ওঠে */
     (function () {
@@ -355,6 +359,7 @@
 
   <style id="roles-style">.role-hidden{display:none!important}</style>
   <style id="gate-style">td.att-cell.att-auto{outline:1.5px dashed #0ea5e9;outline-offset:-2px}</style>
+  <style id="print-fix">/* বহু-পেজ প্রিন্টে sticky হেডার সারি ঢেকে দেয় — শুধু প্রিন্টে static (পর্দার আচরণ অপরিবর্তিত) */ @media print { .formal-table th { position: static !important; } }</style>
 
   <!-- ===== রঙের থিম (ঐচ্ছিক, প্রতি ডিভাইসের নিজস্ব পছন্দ) =====
        ডিফল্ট থিমে কোনো ডেটা-অ্যাট্রিবিউট বসে না, তাই আগের চেহারা হুবহু একই। থিম শুধু পর্দার রং বদলায়;
@@ -795,8 +800,6 @@
       main h2{font-size:1.05rem;line-height:1.35}
       main .overflow-x-auto{-webkit-overflow-scrolling:touch}
       /* QR হাজিরা: বড় ক্যামেরা বোতাম */
-      #tab-qratt #qr-start-btn,#tab-qratt #qr-stop-btn{flex:1 1 100%;padding-top:14px;padding-bottom:14px;font-size:14px}
-      #tab-qratt .aspect-\[4\/3\]{max-width:100%}
     }
     @media (min-width:768px) and (max-width:1023px){
       .hdr-row{padding:8px 16px!important}
@@ -868,6 +871,11 @@
         <button onclick="App.toggleTheme()" id="theme-toggle-btn" class="bg-white/15 hover:bg-white/25 border border-white/25 text-amber-200 text-xs font-bold px-3 py-2 rounded-xl flex items-center gap-1.5 transition">
           <span id="theme-icon">🌙</span>
           <span id="theme-text" class="hidden sm:inline">ডার্ক মোড</span>
+        </button>
+
+        <button type="button" id="pdf-mode-btn" onclick="App.togglePdfMode()" aria-pressed="false" title="প্রিন্ট বোতাম: ব্রাউজারের প্রিন্ট নাকি সরাসরি PDF ডাউনলোড" class="bg-white/15 hover:bg-white/25 border border-white/25 text-amber-200 text-xs font-bold px-3 py-2 rounded-xl flex items-center gap-1.5 transition">
+          <span id="pdf-mode-ic" aria-hidden="true">🖨</span>
+          <span id="pdf-mode-text" class="hidden sm:inline">প্রিন্ট মোড</span>
         </button>
 
         <button type="button" id="color-theme-btn" onclick="App.toggleColorMenu(event)" aria-haspopup="true" aria-expanded="false" title="রঙের থিম বাছুন" class="bg-white/15 hover:bg-white/25 border border-white/25 text-amber-200 text-xs font-bold px-3 py-2 rounded-xl flex items-center gap-1.5 transition">
@@ -945,14 +953,9 @@
           <span class="text-lg">📜</span>
           <span>১০. প্রশংসাপত্র, টিসি ও বেতন রশিদ</span>
         </button>
-        <button onclick="App.switchTab('qratt')" data-tab="qratt" class="side-nav-btn">
-          <span class="text-lg">📷</span>
-          <span>১১. QR স্ক্যান হাজিরা (লাইভ ক্যামেরা)</span>
-        </button>
-
         <button onclick="App.switchTab('gate')" data-tab="gate" class="side-nav-btn">
           <span class="text-lg">🚪</span>
-          <span>১২. গেট হাজিরা (স্কুলে প্রবেশ/বের)</span>
+          <span>১১. গেট হাজিরা (স্বয়ংক্রিয় QR)</span>
         </button>
 
         <button onclick="App.switchTab('users')" data-tab="users" class="side-nav-btn role-hidden">
@@ -1082,6 +1085,31 @@
               </button>
             </div>
           </form>
+        </div>
+      
+        <div id="photo-sync-card" class="modern-card p-6 space-y-3 role-hidden">
+          <div>
+            <h2 class="text-base font-extrabold text-blue-900 dark:text-blue-300">📷 ছবি — Drive-এ আলাদা কপি</h2>
+            <p class="text-xs text-slate-500 dark:text-slate-400">প্রতিটি আসল ছবি Drive-এর শেয়ার্ড ফোল্ডারের <b>StudentPhotos</b>-এ আলাদা JPEG (<code>শিক্ষাবর্ষ_আইডি.jpg</code>) হিসেবে জমা হয়। ছবি সংরক্ষণের পরে নিজে আপলোড হয়, নেট না থাকলে পরে আবার চেষ্টা হয় — ছবি হারায় না। ব্রাউজার বদলালে বা রিস্টোরের পর Drive থেকে ছবি ফেরানো যায়। Excel ইমপোর্টের প্লেসহোল্ডার (আসল নয়) ছবি আপলোড হয় না।</p>
+          </div>
+          <div id="photo-sync-status" class="text-xs"></div>
+          <div class="flex flex-wrap items-center gap-2 text-xs font-bold">
+            <button type="button" onclick="App.photoUploadAll()" class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2.5 rounded-xl">☁ সব ছবি Drive-এ তুলুন</button>
+            <button type="button" onclick="App.photoRestoreAll()" class="bg-slate-200 dark:bg-slate-700 px-4 py-2.5 rounded-xl">⬇ Drive থেকে ছবি ফেরান</button>
+            <span id="photo-sync-progress" class="text-slate-500"></span>
+          </div>
+        </div>
+
+        <div id="qr-info-card" class="modern-card p-6 space-y-3 role-hidden">
+          <div>
+            <h2 class="text-base font-extrabold text-blue-900 dark:text-blue-300">🔳 QR কোডে কোন তথ্য যাবে <span class="text-xs font-bold text-slate-500">(শুধু অ্যাডমিন)</span></h2>
+            <p class="text-xs text-slate-500 dark:text-slate-400">আইডি কার্ড, প্রবেশপত্র, মার্কশিট, প্রশংসাপত্র, টিসি ও ফি রসিদের QR-এ যে তথ্য চান শুধু তাতে টিক দিন। UID সবসময় থাকে, তাই পুরোনো ছাপা কার্ড আগের মতো স্ক্যান হবে। তথ্য বাড়লে QR ঘন হয়, ছোট কার্ডে স্ক্যান কঠিন হয় — বড় ব্যাচ ছাপার আগে একটি নমুনা কার্ড স্ক্যান করে দেখুন। মার্কশিটের QR-এ GPA/নম্বর ডিফল্টে বন্ধ (স্ক্যানে যে কেউ ফলাফল না দেখতে পায়)।</p>
+          </div>
+          <div id="qr-info-body" class="space-y-3"></div>
+          <div class="flex flex-wrap gap-2 text-xs font-bold">
+            <button type="button" onclick="App.saveQrInfo()" class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2.5 rounded-xl">💾 সংরক্ষণ করুন</button>
+            <button type="button" onclick="App.resetQrInfo()" class="bg-slate-200 dark:bg-slate-700 px-4 py-2.5 rounded-xl">↩ ডিফল্টে ফেরান</button>
+          </div>
         </div>
       </section>
 
@@ -1699,6 +1727,18 @@
 
         <div id="result-kpi-strip" class="grid grid-cols-2 md:grid-cols-6 gap-3"></div>
         <div id="result-display-container" class="modern-card p-6 overflow-x-auto"></div>
+      
+        <div id="res-analysis-card" class="modern-card p-6 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 class="text-base font-extrabold text-blue-900 dark:text-blue-300">📊 ফলাফল বিশ্লেষণ</h2>
+              <p class="text-xs text-slate-500 dark:text-slate-400">ওপরে বাছা পরীক্ষা, শ্রেণী ও বিভাগের জন্য: বিষয়ভিত্তিক পাসের হার, GPA বিভাজন, দুর্বল শিক্ষার্থী ও হাজিরার প্রবণতা।</p>
+            </div>
+            <button type="button" onclick="App.renderResultAnalysis()" class="bg-blue-600 hover:bg-blue-700 text-white text-xs font-extrabold px-4 py-2.5 rounded-xl">📊 বিশ্লেষণ দেখান</button>
+          </div>
+          <div id="res-analysis-body" class="space-y-4"></div>
+        </div>
+      
       </section>
 
       <!-- ==================== TAB 8: CHECKBOX-BASED SELECTIVE NEXT-CLASS PROMOTION ==================== -->
@@ -1993,126 +2033,6 @@
       </section>
 
       <!-- ==================== TAB 11: QR SCAN ATTENDANCE (SEPARATE FROM MONTHLY GRID) ==================== -->
-      <section id="tab-qratt" class="tab-section hidden animate-section space-y-6">
-        <div class="modern-card p-6 space-y-4">
-          <div>
-            <h2 class="text-lg font-extrabold text-blue-900 dark:text-blue-300">📷 QR স্ক্যান হাজিরা — মোবাইল/ল্যাপটপের লাইভ ক্যামেরায়</h2>
-            <p class="text-xs text-slate-500 dark:text-slate-400">আইডি কার্ড বা মার্কশিটের QR স্ক্যান করলেই হাজিরা সংরক্ষিত হয়। এই হাজিরা মাসিক হাজিরা গ্রিড (মডিউল ৪) থেকে সম্পূর্ণ আলাদা রেকর্ডে থাকে।</p>
-          </div>
-          <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
-            <div class="space-y-3">
-              <div class="relative rounded-2xl overflow-hidden bg-slate-900 aspect-[4/3] max-w-xl">
-                <video id="qr-video" class="w-full h-full object-cover" playsinline muted></video>
-                <canvas id="qr-canvas" class="hidden"></canvas>
-                <div id="qr-idle" class="absolute inset-0 flex flex-col items-center justify-center text-slate-300 text-sm gap-2">
-                  <span class="text-5xl">📷</span><span>ক্যামেরা বন্ধ আছে — "স্ক্যান শুরু করুন" চাপুন</span>
-                </div>
-                <div class="pointer-events-none absolute inset-[18%] border-2 border-amber-300/90 rounded-2xl"></div>
-              </div>
-              <div class="flex flex-wrap gap-2 text-xs font-bold">
-                <button id="qr-start-btn" onclick="App.startQrScan()" class="bg-emerald-600 hover:bg-emerald-500 text-white px-5 py-2.5 rounded-xl shadow">▶ স্ক্যান শুরু করুন</button>
-                <button id="qr-stop-btn" onclick="App.stopQrScan()" class="hidden bg-rose-600 hover:bg-rose-500 text-white px-5 py-2.5 rounded-xl shadow">■ স্ক্যান বন্ধ করুন</button>
-                <button onclick="App.switchQrCamera()" class="bg-slate-200 dark:bg-slate-700 px-4 py-2.5 rounded-xl">🔄 সামনে/পেছনের ক্যামেরা</button>
-              </div>
-              <div id="qr-date-warn" class="hidden max-w-xl rounded-xl bg-amber-100 border border-amber-300 text-amber-900 text-xs font-bold p-3 flex-wrap items-center gap-2"></div>
-              <div class="grid grid-cols-2 gap-3 text-sm max-w-xl">
-                <div><label class="block text-xs font-bold text-slate-500 mb-1">হাজিরার তারিখ</label><input type="date" id="qr-date" onchange="App.renderQrAttendance()" class="w-full modern-input font-bold" /></div>
-                <div><label class="block text-xs font-bold text-slate-500 mb-1">এরপর এলে "দেরি" ধরা হবে</label><input type="time" id="qr-late" value="10:00" onchange="App.renderQrAttendance()" class="w-full modern-input font-bold" /></div>
-                <div><label class="block text-xs font-bold text-slate-500 mb-1">পরীক্ষা</label>
-                  <select id="qr-exam" onchange="App.renderQrAttendance()" class="w-full modern-input font-bold"><option value="Half-Yearly">অর্ধবার্ষিক</option><option value="Annual">বার্ষিক</option><option value="Test">নির্বাচনী/টেস্ট</option></select></div>
-                <div><label class="block text-xs font-bold text-slate-500 mb-1">বিষয়/শিফট (ঐচ্ছিক)</label><input type="text" id="qr-note" placeholder="যেমন: বাংলা ১ম পত্র" class="w-full modern-input" /></div>
-                <div><label class="block text-xs font-bold text-slate-500 mb-1">স্ক্যান মোড</label>
-                  <select id="qr-mode" onchange="App.renderQrAttendance()" class="w-full modern-input font-bold"><option value="inout" selected>আসা + যাওয়া (IN/OUT)</option><option value="in">শুধু আসা (IN)</option></select></div>
-                <div><label class="block text-xs font-bold text-slate-500 mb-1">পরপর স্ক্যানের বিরতি (মিনিট)</label><input type="number" id="qr-gap" value="1" min="0" step="0.5" class="w-full modern-input font-bold" /></div>
-              </div>
-              <div class="flex gap-2 max-w-xl">
-                <input type="text" id="qr-manual" onkeydown="if(event.key==='Enter')App.manualQrEntry()" placeholder="ক্যামেরা না চললে ইউনিক আইডি লিখুন (যেমন 2609001)" class="flex-1 modern-input text-sm font-mono" />
-                <button onclick="App.manualQrEntry()" class="bg-blue-700 hover:bg-blue-600 text-white text-xs font-bold px-4 rounded-xl">+ হাজিরা দিন</button>
-              </div>
-            </div>
-            <div class="space-y-3">
-              <div id="qr-result"><div class="rounded-2xl border-2 border-dashed border-slate-300 dark:border-slate-600 p-8 text-center text-slate-400 text-sm">স্ক্যানের ফলাফল এখানে দেখাবে — শিক্ষার্থীর ছবি, নাম, শ্রেণী ও সময়সহ।</div></div>
-              <div id="qr-kpi" class="grid grid-cols-2 md:grid-cols-3 gap-2"></div>
-            </div>
-          </div>
-        </div>
-
-        <div class="modern-card p-6 space-y-3">
-          <div class="flex flex-wrap items-end justify-between gap-3">
-            <div class="flex flex-wrap items-end gap-3 text-sm">
-              <div><label class="block text-xs font-bold text-slate-500 mb-1">শ্রেণী</label>
-                <select id="qr-f-class" onchange="App.renderQrAttendance()" class="modern-input font-bold">
-                  <option value="ALL">সকল শ্রেণী</option><option value="6">৬ষ্ঠ</option><option value="7">৭ম</option><option value="8">৮ম</option><option value="9">৯ম</option><option value="10">১০ম</option>
-                </select></div>
-              <div><label class="block text-xs font-bold text-slate-500 mb-1">তালিকা</label>
-                <select id="qr-f-view" onchange="App.renderQrAttendance()" class="modern-input font-bold">
-                  <option value="present">✔ উপস্থিত তালিকা (আসা-যাওয়া সহ)</option><option value="out">↗ বর্তমানে বাইরে আছে</option><option value="absent">✖ অনুপস্থিত তালিকা</option>
-                </select></div>
-            </div>
-            <div class="flex gap-2 text-xs font-bold">
-              <button onclick="App.exportQrAttendanceExcel()" class="bg-emerald-600 hover:bg-emerald-500 text-white px-3.5 py-2 rounded-xl">📤 Excel</button>
-              <button onclick="App.printQrAttendance()" class="bg-blue-700 hover:bg-blue-600 text-white px-3.5 py-2 rounded-xl">🖨 রিপোর্ট প্রিন্ট</button>
-            </div>
-          </div>
-          <div class="overflow-x-auto rounded-xl border border-blue-200 dark:border-slate-700 max-h-[60vh]">
-            <table id="qr-table" class="w-full text-xs border-collapse formal-table">
-              <thead id="qr-thead"></thead>
-              <tbody id="qr-table-body"></tbody>
-            </table>
-          </div>
-        </div>
-        <div class="modern-card p-6 space-y-3">
-          <div>
-            <h3 class="font-extrabold text-blue-900 dark:text-blue-200">👥 ক্লাস লিস্ট থেকে টিক (✔) দিয়ে একসাথে অনেকের হাজিরা</h3>
-            <p class="text-xs text-slate-500">শ্রেণী ও বিভাগ বেছে তালিকা থেকে শিক্ষার্থী টিক দিন, তারপর "উপস্থিত (IN)" বা "বের হয়েছে (OUT)" চাপুন। তারিখ, পরীক্ষা ও দেরির সময় ওপরের ঘর থেকে আসবে। এটি শুধু পরীক্ষার হাজিরার জন্য।</p>
-          </div>
-          <div class="flex flex-wrap items-end gap-3 text-sm">
-            <div><label class="block text-xs font-bold text-slate-500 mb-1">শ্রেণী</label>
-              <select id="qb-class" onchange="App.syncSmartGroupFilter('qb-class','qb-group',true);App.qbClear()" class="modern-input font-bold"><option value="6">৬ষ্ঠ</option><option value="7">৭ম</option><option value="8">৮ম</option><option value="9">৯ম</option><option value="10">১০ম</option></select></div>
-            <div><label class="block text-xs font-bold text-slate-500 mb-1">বিভাগ</label><select id="qb-group" onchange="App.renderQrBulkList()" class="modern-input font-bold"></select></div>
-            <div><label class="block text-xs font-bold text-slate-500 mb-1">খুঁজুন (নাম/রোল/আইডি)</label><input type="text" id="qb-search" oninput="App.renderQrBulkList()" class="modern-input w-44" /></div>
-            <div><label class="block text-xs font-bold text-slate-500 mb-1">সময় (ফাঁকা = এখন)</label><input type="time" id="qb-time" class="modern-input" /></div>
-            <span id="qb-count" class="text-xs font-extrabold text-blue-700 pb-2">০ জন নির্বাচিত</span>
-          </div>
-          <div class="flex flex-wrap gap-2 text-xs font-bold">
-            <button onclick="App.qbToggleAll(true)" class="bg-slate-200 dark:bg-slate-700 px-3 py-2 rounded-xl">☑ সবাইকে নির্বাচন</button>
-            <button onclick="App.qbSelectAbsent()" class="bg-rose-100 text-rose-800 px-3 py-2 rounded-xl">✖ অনুপস্থিতদের নির্বাচন</button>
-            <button onclick="App.qbClear()" class="bg-slate-200 dark:bg-slate-700 px-3 py-2 rounded-xl">নির্বাচন মুছুন</button>
-            <button onclick="App.qbMark('IN')" class="bg-emerald-600 hover:bg-emerald-500 text-white px-4 py-2 rounded-xl shadow">✔ নির্বাচিতদের উপস্থিত (IN) দিন</button>
-            <button onclick="App.qbMark('OUT')" class="bg-indigo-600 hover:bg-indigo-500 text-white px-4 py-2 rounded-xl shadow">↗ নির্বাচিতদের বের হওয়া (OUT)</button>
-          </div>
-          <div class="overflow-x-auto rounded-xl border border-blue-200 dark:border-slate-700 max-h-[55vh]">
-            <table class="w-full text-xs border-collapse formal-table">
-              <thead><tr><th><input type="checkbox" id="qb-all" onchange="App.qbToggleAll(this.checked)" class="w-4 h-4" /></th><th>রোল</th><th>আইডি</th><th>নাম</th><th>বিভাগ</th><th>বর্তমান অবস্থা</th></tr></thead>
-              <tbody id="qb-body"></tbody>
-            </table>
-          </div>
-        </div>
-
-        <!-- ==== সংরক্ষিত হাজিরা রেকর্ড (তারিখ অনুযায়ী যেকোনো সময় পড়ার জন্য) ==== -->
-        <div id="qr-history-card" class="modern-card p-6 space-y-3">
-          <div>
-            <h3 class="font-extrabold text-blue-900 dark:text-blue-200">🗂 সংরক্ষিত হাজিরা রেকর্ড — তারিখ অনুযায়ী যেকোনো দিনের হাজিরা দেখুন</h3>
-            <p class="text-xs text-slate-500">প্রতিদিনের প্রতিটি স্ক্যান/টিক হাজিরা নিজে থেকেই সেভ থাকে (ব্যাকআপ ও Drive সিঙ্কেও যায়)। যেকোনো তারিখের "দেখুন" চাপলে ওই দিনের পূর্ণ হাজিরা ওপরের তালিকায় খুলবে।</p>
-          </div>
-          <div class="flex flex-wrap items-end gap-3 text-sm">
-            <div><label class="block text-xs font-bold text-slate-500 mb-1">শুরুর তারিখ</label><input type="date" id="qh-from" onchange="App.renderQrHistory()" class="modern-input font-bold" /></div>
-            <div><label class="block text-xs font-bold text-slate-500 mb-1">শেষ তারিখ</label><input type="date" id="qh-to" onchange="App.renderQrHistory()" class="modern-input font-bold" /></div>
-            <div><label class="block text-xs font-bold text-slate-500 mb-1">পরীক্ষা</label>
-              <select id="qh-exam" onchange="App.renderQrHistory()" class="modern-input font-bold"><option value="ALL">সকল পরীক্ষা</option><option value="Half-Yearly">অর্ধবার্ষিক</option><option value="Annual">বার্ষিক</option><option value="Test">নির্বাচনী/টেস্ট</option></select></div>
-            <button onclick="App.qrHistoryClear()" class="bg-slate-200 dark:bg-slate-700 text-xs font-bold px-3 py-2 rounded-xl">সব তারিখ দেখান</button>
-            <button onclick="App.exportQrHistoryExcel()" class="bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold px-3.5 py-2 rounded-xl">📤 Excel (সব তারিখ)</button>
-            <span id="qh-count" class="text-xs font-extrabold text-blue-700 pb-2"></span>
-          </div>
-          <div class="overflow-x-auto rounded-xl border border-blue-200 dark:border-slate-700 max-h-[60vh]">
-            <table class="w-full text-xs border-collapse formal-table">
-              <thead><tr><th>#</th><th>তারিখ</th><th>বার</th><th>পরীক্ষা</th><th>বিষয়/শিফট</th><th>উপস্থিত</th><th>দেরি</th><th>বাইরে</th><th>অনুপস্থিত</th><th>অ্যাকশন</th></tr></thead>
-              <tbody id="qh-body"></tbody>
-            </table>
-          </div>
-        </div>
-      </section>
-
       <!-- ==================== গেট হাজিরা (স্কুলে প্রবেশ ও বের হওয়া) ==================== -->
       <section id="tab-gate" class="tab-section hidden animate-section space-y-6">
         <div class="modern-card p-6 space-y-4">
@@ -2179,6 +2099,46 @@
           </div>
         </div>
 
+        <div class="grid grid-cols-1 xl:grid-cols-2 gap-6">
+          <div class="modern-card p-5 space-y-2">
+            <div>
+              <h2 class="text-base font-extrabold text-blue-900 dark:text-blue-300">📋 ক্লাস-তালিকা থেকে একসাথে হাজিরা</h2>
+              <p class="text-[11px] text-slate-500 dark:text-slate-400">স্ক্যানার বা কার্ড না থাকলে তালিকা থেকে অনেক জনকে টিক দিয়ে একসাথে আসা (IN) বা যাওয়া (OUT) দিন। তারিখ ওপরের "তারিখ" ঘর থেকে।</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2 text-xs">
+              <select id="gate-b-class" onchange="App.gateBulkClassChange()" class="modern-input font-bold !py-1.5">
+                <option value="">— শ্রেণী —</option><option value="6">৬ষ্ঠ</option><option value="7">৭ম</option><option value="8">৮ম</option><option value="9">৯ম</option><option value="10">১০ম</option>
+              </select>
+              <select id="gate-b-group" onchange="App._gateBulkSel = new Set(); App.renderGateBulk()" class="modern-input font-bold !py-1.5"></select>
+              <span id="gate-bulk-count" class="font-bold text-slate-500">বাছাই: ০ জন</span>
+            </div>
+            <div class="flex flex-wrap gap-1.5 text-[11px] font-bold">
+              <button type="button" onclick="App.gateBulkAll(true)" class="px-2.5 py-1 rounded-lg bg-slate-200 dark:bg-slate-700">সব বাছুন</button>
+              <button type="button" onclick="App.gateBulkNotYet()" class="px-2.5 py-1 rounded-lg bg-rose-100 text-rose-800">যারা আসেনি তাদের বাছুন</button>
+              <button type="button" onclick="App.gateBulkAll(false)" class="px-2.5 py-1 rounded-lg bg-slate-200 dark:bg-slate-700">পরিষ্কার</button>
+              <button type="button" onclick="App.gateBulk('IN')" class="px-3 py-1 rounded-lg bg-emerald-600 text-white">✔ বাছাইকে আসা (IN)</button>
+              <button type="button" onclick="App.gateBulk('OUT')" class="px-3 py-1 rounded-lg bg-cyan-600 text-white">↗ বাছাইকে যাওয়া (OUT)</button>
+            </div>
+            <div id="gate-bulk-list" class="max-h-[46vh] overflow-y-auto rounded-xl border border-slate-200 dark:border-slate-700"></div>
+          </div>
+
+          <div class="modern-card p-5 space-y-2">
+            <div class="flex flex-wrap items-end justify-between gap-2">
+              <div>
+                <h2 class="text-base font-extrabold text-blue-900 dark:text-blue-300">🗂 সংরক্ষিত গেট হাজিরা — তারিখ অনুযায়ী</h2>
+                <p class="text-[11px] text-slate-500 dark:text-slate-400">যেকোনো দিনের হাজিরা "দেখুন" চাপলে ওপরের তালিকায় খুলবে। <span id="gate-hist-count" class="font-bold"></span></p>
+              </div>
+              <input type="month" id="gate-h-month" onchange="App.renderGateHistory()" class="modern-input text-xs font-bold !py-1.5" />
+            </div>
+            <div class="max-h-[52vh] overflow-y-auto rounded-xl border border-slate-200 dark:border-slate-700">
+              <table class="w-full text-[11px] leading-tight">
+                <thead class="sticky top-0 bg-slate-100 dark:bg-slate-800"><tr><th class="px-1.5 py-1 text-left">তারিখ</th><th class="px-1.5 py-1">উপস্থিত</th><th class="px-1.5 py-1">দেরি</th><th class="px-1.5 py-1">আগে ছুটি</th><th class="px-1.5 py-1">অনুপস্থিত</th><th class="px-1.5 py-1"></th></tr></thead>
+                <tbody id="gate-hist-body"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
         <div id="gate-admin-card" class="modern-card p-6 space-y-4 role-hidden">
           <div>
             <h2 class="text-base font-extrabold text-blue-900 dark:text-blue-300">⚙ গেটের সময় ও নিয়ম <span class="text-xs font-bold text-slate-500">(শুধু অ্যাডমিন)</span></h2>
@@ -2193,6 +2153,10 @@
             <div><label class="block text-xs font-bold text-slate-500 mb-1">পরপর স্ক্যানের বিরতি (মিনিট)</label><input type="number" id="gate-cfg-gap" min="0" step="0.5" class="w-full modern-input font-bold" /></div>
             <div><label class="block text-xs font-bold text-slate-500 mb-1">স্ক্যান মোড</label>
               <select id="gate-cfg-mode" class="w-full modern-input font-bold"><option value="inout">আসা + যাওয়া (IN/OUT)</option><option value="in">শুধু আসা (IN)</option></select></div>
+          </div>
+          <div class="max-w-3xl">
+            <label class="block text-xs font-bold text-slate-500 mb-1">অভিভাবককে WhatsApp বার্তার ছাঁচ <span class="font-normal">({নাম} {শ্রেণী} {রোল} {তারিখ} {অবস্থা} {স্কুল} ব্যবহার করা যায়; ফাঁকা থাকলে ডিফল্ট ছাঁচ)</span></label>
+            <textarea id="gate-cfg-wa" rows="2" class="w-full modern-input text-xs" placeholder="প্রিয় অভিভাবক, আপনার সন্তান {নাম} ({শ্রেণী}, রোল {রোল}) {তারিখ} তারিখে {অবস্থা}। — {স্কুল}"></textarea>
           </div>
           <div class="flex flex-wrap gap-2 text-xs font-bold">
             <button type="button" onclick="App.saveGateConfig()" class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2.5 rounded-xl">💾 সময় ও নিয়ম সংরক্ষণ</button>
@@ -2221,6 +2185,14 @@
               <tbody id="users-tbody"></tbody>
             </table>
           </div>
+        </div>
+
+        <div class="modern-card p-6 space-y-3">
+          <div>
+            <h2 class="text-lg font-extrabold text-blue-900 dark:text-blue-300">🔒 নম্বর ও হাজিরা লক</h2>
+            <p class="text-xs text-slate-500 dark:text-slate-400">লক দিলে ওই পরীক্ষার নম্বর বা ওই মাসের হাজিরা শুধু অ্যাডমিন বদলাতে পারবেন; শিক্ষকরা দেখতে পারবেন, কিন্তু সংরক্ষণ করতে পারবেন না। টিক তুললেই লক খুলে যায়।</p>
+          </div>
+          <div id="lock-body" class="space-y-3"></div>
         </div>
 
         <div class="modern-card p-6">
@@ -2322,13 +2294,18 @@
     <button type="button" data-mtab="students" onclick="App.switchTab('students')"><span class="ic">👨‍🎓</span><span>শিক্ষার্থী</span></button>
     <button type="button" data-mtab="attendance" onclick="App.switchTab('attendance')"><span class="ic">📅</span><span>হাজিরা</span></button>
     <button type="button" data-mtab="results" onclick="App.switchTab('results')"><span class="ic">🏆</span><span>ফলাফল</span></button>
-    <button type="button" data-mtab="qratt" onclick="App.switchTab('qratt')"><span class="ic">📷</span><span>QR</span></button>
-    <button type="button" data-mtab="gate" onclick="App.switchTab('gate')"><span class="ic">🚪</span><span>গেট</span></button>
+        <button type="button" data-mtab="gate" onclick="App.switchTab('gate')"><span class="ic">🚪</span><span>গেট</span></button>
   </nav>
 
-  <script src="app.js?v=5.6"></script>
+  <script src="app.js?v=5.9"></script>
   <!-- নিরাপদ Google লগইন + Drive অটো-ব্যাকআপ (secure-login.js) -->
-  <script src="secure-login.js?v=5.5"></script>
+  <script src="secure-login.js?v=5.7"></script>
+  <script>
+    /* PWA: ফোনে ইনস্টল ও অফলাইনে খোলা (শুধু http(s)-এ; file:// এ কিছু হয় না) — সার্ভিস ওয়ার্কার ফেল করলেও অ্যাপ আগের মতো চলে */
+    if ("serviceWorker" in navigator && /^https?:$/.test(location.protocol)) {
+      window.addEventListener("load", function () { navigator.serviceWorker.register("sw.js").catch(function () { /* ignore */ }); });
+    }
+  </script>
 
   <script>
   /* মোবাইল ইউআই সহায়ক (শুধু ছোট স্ক্রিনের আচরণ) */
