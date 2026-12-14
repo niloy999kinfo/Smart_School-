@@ -1622,7 +1622,7 @@
           <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 dark:border-slate-800 pb-3">
             <div>
               <h3 class="font-extrabold text-blue-900 dark:text-blue-300">ধাপ ৪: বিষয় ও নম্বর বন্টন কনফিগারেশন (NCTB ডিফল্ট + আপনার ইচ্ছামতো এডিট ও ব্লক)</h3>
-              <p class="text-xs text-slate-500">ডিফল্টে বোর্ড স্ট্যান্ডার্ড বন্টন দেওয়া আছে। নিচের টেবিলে ✏️ এডিট চেপে যেকোনো বিষয়ের নাম ও নম্বর বন্টন (লিখিত/MCQ/ব্যবহারিক) বদলাতে পারবেন, আর "ব্লক" অংশে বিষয় মিলিয়ে পাস-ফেলের নিয়ম ঠিক করতে পারবেন। ডিফল্টে ফিরতে চাইলে ডানের রিসেট বোতাম আছে।</p>
+              <p class="text-xs text-slate-500">ডিফল্টে বোর্ড স্ট্যান্ডার্ড বন্টন দেওয়া আছে। নিচের টেবিলে ✏️ এডিট চেপে যেকোনো বিষয়ের নাম ও নম্বর বন্টন (লিখিত/MCQ/ব্যবহারিক) বদলাতে পারবেন। প্রতিটি বিষয়ে লিখিত/MCQ/ব্যবহারিক <b>আলাদা আলাদা পাস</b> করতে হবে নাকি <b>মিলিয়ে (সমন্বয়ে) পাস</b> ধরা হবে — তা "পাস পদ্ধতি" থেকে বাছুন। আর "ব্লক" অংশে একাধিক বিষয় মিলিয়ে পাস-ফেলের নিয়ম ঠিক করতে পারবেন। ডিফল্টে ফিরতে চাইলে ডানের রিসেট বোতাম আছে।</p>
             </div>
             <button onclick="App.resetDefaultSubjects()" class="bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold px-3.5 py-2 rounded-xl">
               ↺ ডিফল্ট NCTB কারিকুলামে রিসেট করুন
@@ -1647,12 +1647,25 @@
               <option value="compulsory">আবশ্যিক বিষয়</option>
               <option value="optional">ঐচ্ছিক / ৪র্থ বিষয় (৯ম-১০ম)</option>
             </select>
-            <div class="grid grid-cols-3 gap-1">
+            <div class="grid grid-cols-3 gap-1" oninput="App.onPartRuleFormChange()">
               <input type="number" id="sub-cq" value="70" min="0" max="100" required placeholder="CQ/লিখিত" class="modern-input text-center px-1" />
               <input type="number" id="sub-mcq" value="30" min="0" max="100" required placeholder="MCQ/ব্যাকরণ" class="modern-input text-center px-1" />
               <input type="number" id="sub-prac" value="0" min="0" max="100" required placeholder="ব্যবহারিক" class="modern-input text-center px-1" />
             </div>
             <button type="submit" class="bg-blue-600 text-white font-bold rounded-xl px-3 py-2">+ বিষয় যুক্ত করুন</button>
+            <div class="col-span-2 md:col-span-8 grid grid-cols-1 md:grid-cols-3 gap-2 items-start border-t border-blue-200 dark:border-slate-700 pt-2.5">
+              <div>
+                <label for="sub-partrule" class="block font-bold text-[11px] text-slate-600 dark:text-slate-300 mb-1">🎯 পাস পদ্ধতি (লিখিত / MCQ / ব্যবহারিক)</label>
+                <select id="sub-partrule" onchange="App.onPartRuleFormChange()" class="modern-input w-full font-bold">
+                  <option value="separate">প্রতিটি অংশে আলাদা পাস (লিখিত, MCQ, ব্যবহারিক আলাদা ৩৩%)</option>
+                  <option value="cq_mcq">লিখিত + MCQ মিলিয়ে সমন্বয়ে পাস (ব্যবহারিক আলাদা)</option>
+                  <option value="cq_prac">লিখিত + ব্যবহারিক মিলিয়ে সমন্বয়ে পাস (MCQ আলাদা)</option>
+                  <option value="mcq_prac">MCQ + ব্যবহারিক মিলিয়ে সমন্বয়ে পাস (লিখিত আলাদা)</option>
+                  <option value="all">সব অংশ মিলিয়ে সমন্বয়ে পাস (মোট নম্বরে ৩৩%)</option>
+                </select>
+              </div>
+              <p id="sub-partrule-hint" class="md:col-span-2 text-[11px] text-sky-800 dark:text-sky-300 font-semibold self-end"></p>
+            </div>
           </form>
 
           <div id="subject-config-table" class="overflow-x-auto"></div>
@@ -2297,7 +2310,7 @@
         <button type="button" data-mtab="gate" onclick="App.switchTab('gate')"><span class="ic">🚪</span><span>গেট</span></button>
   </nav>
 
-  <script src="app.js?v=5.9"></script>
+  <script src="app.js?v=6.0"></script>
   <!-- নিরাপদ Google লগইন + Drive অটো-ব্যাকআপ (secure-login.js) -->
   <script src="secure-login.js?v=5.7"></script>
   <script>
