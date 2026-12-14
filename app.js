@@ -177,8 +177,19 @@ const BLOCK_RULES = {
   },
   each: {
     label: 'প্রতিটিতে আলাদা পাস',
-    hint: 'ব্লকের প্রতিটি বিষয়ে (প্রতিটি অংশে) আলাদাভাবে ৩৩% লাগবে। কোনো একটিতে ফেল করলে পুরো ব্লক ফেল।'
+    hint: 'ব্লকের প্রতিটি বিষয়ে আলাদাভাবে পাস লাগবে। কোনো একটিতে ফেল করলে পুরো ব্লক ফেল। প্রতিটি বিষয়ের লিখিত/MCQ/ব্যবহারিক অংশ তার নিজস্ব "পাস পদ্ধতি" (আলাদা বা সমন্বয়ে) অনুযায়ী যাচাই হবে।'
   }
+};
+
+/** বিষয়ের ভেতরে লিখিত / MCQ / ব্যবহারিক অংশগুলোর পাস-পদ্ধতি (প্রতিটি বিষয়ের জন্য আলাদাভাবে বাছাই করা যায়)
+ *  groups = যে অংশগুলো একসাথে (যোগফলে ৩৩%) পাস ধরা হবে; আলাদা গ্রুপগুলোর প্রতিটিতে আলাদাভাবে পাস লাগবে। */
+const PART_NAMES_BN = { cq: 'লিখিত', mcq: 'MCQ', prac: 'ব্যবহারিক' };
+const PART_RULES = {
+  separate: { label: 'প্রতিটি অংশে আলাদা পাস (লিখিত, MCQ, ব্যবহারিক আলাদা ৩৩%)', short: 'আলাদা আলাদা', groups: [['cq'], ['mcq'], ['prac']] },
+  cq_mcq:   { label: 'লিখিত + MCQ মিলিয়ে সমন্বয়ে পাস (ব্যবহারিক আলাদা)', short: 'লিখিত+MCQ সমন্বয়ে', groups: [['cq', 'mcq'], ['prac']] },
+  cq_prac:  { label: 'লিখিত + ব্যবহারিক মিলিয়ে সমন্বয়ে পাস (MCQ আলাদা)', short: 'লিখিত+ব্যবহারিক সমন্বয়ে', groups: [['cq', 'prac'], ['mcq']] },
+  mcq_prac: { label: 'MCQ + ব্যবহারিক মিলিয়ে সমন্বয়ে পাস (লিখিত আলাদা)', short: 'MCQ+ব্যবহারিক সমন্বয়ে', groups: [['mcq', 'prac'], ['cq']] },
+  all:      { label: 'সব অংশ মিলিয়ে সমন্বয়ে পাস (মোট নম্বরে ৩৩%)', short: 'সব অংশ সমন্বয়ে', groups: [['cq', 'mcq', 'prac']] }
 };
 
 const CLASS_LABELS_BN = { '6': '৬ষ্ঠ শ্রেণী', '7': '৭ম শ্রেণী', '8': '৮ম শ্রেণী', '9': '৯ম শ্রেণী', '10': '১০ম শ্রেণী' };
@@ -1380,6 +1391,46 @@ const App = {
     XLSX.writeFile(wb, `Students_${this.session}_Class_${cls}.xlsx`);
   }
 };
+
+/* ============================================================================
+ * অংশ-পাস-পদ্ধতি সংযোগ (লিখিত / MCQ / ব্যবহারিক — আলাদা বা সমন্বয়ে)
+ * মূল গ্রেডিং ফাংশন evaluateSubjectMark প্রোডাক্ট-কি দিয়ে এনক্রিপ্টেড; secure-login.js সেটি App-এ বসানোর
+ * মুহূর্তে এই setter তাকে মুড়ে নেয়। যে বিষয়ের পদ্ধতি "আলাদা আলাদা" (ডিফল্ট), সেখানে মূল ফাংশনের ফলই
+ * হুবহু ফেরত যায় — তাই পুরোনো ডাটা ও ফলাফল একটুও বদলায় না। অন্য পদ্ধতি হলে শুধু পাস/ফেল, অংশের
+ * ফ্ল্যাগ ও GP/Grade নতুন নিয়মে বসে (মোট নম্বর একই থাকে)।
+ * ========================================================================== */
+(function () {
+  let impl = null;
+  const wrap = (fn) => {
+    if (typeof fn !== 'function' || fn._partRuleWrapped) return fn;
+    const w = function (sub, cq, mcq, prac) {
+      const r = fn.apply(this, arguments);
+      try {
+        const self = (this && typeof this.evaluatePartRule === 'function') ? this : App;
+        if (!sub || !r || typeof r !== 'object' || r.isPaper) return r;            // পত্র-জোড়া: evaluatePairCombined দেখে
+        if (self.getEffectivePartRule(sub) === 'separate') return r;               // ডিফল্ট: মূল ফল অবিকল
+        const ev = self.evaluatePartRule(sub, cq, mcq, prac);
+        const total = Number.isFinite(Number(r.total)) ? Number(r.total) : ev.total;
+        const full = Number(r.fullMarks) > 0 ? Number(r.fullMarks) : ev.full;
+        const g = self.pctToGPAndGrade(full > 0 ? (total * 100) / full : 0, ev.passed);
+        return Object.assign({}, r, {
+          passed: ev.passed, cqPass: ev.cqPass, mcqPass: ev.mcqPass, pracPass: ev.pracPass,
+          failReason: ev.passed ? '' : ev.failReason, gp: g.gp, lg: g.lg
+        });
+      } catch (e) {
+        console.error('partRule wrapper:', e);
+        return r;
+      }
+    };
+    w._partRuleWrapped = true;
+    return w;
+  };
+  Object.defineProperty(App, 'evaluateSubjectMark', {
+    configurable: true, enumerable: true,
+    get() { return impl; },
+    set(fn) { impl = wrap(fn); }
+  });
+})();
 /**
  * ============================================================================
  * SMART SCHOOL ERP & RESULT PROCESSING SYSTEM v5.0 PRO (FIXED EDITION)
@@ -1911,9 +1962,9 @@ Object.assign(App, {
     const banner = document.getElementById('subject-limit-banner');
     if (!sub || !banner) return;
 
-    const cqPass = this.getPassMarkLimit(sub.cq);
-    const mcqPass = this.getPassMarkLimit(sub.mcq);
-    const pracPass = this.getPassMarkLimit(sub.prac);
+    const cqPass = this.getPartLimit(sub, 'cq');
+    const mcqPass = this.getPartLimit(sub, 'mcq');
+    const pracPass = this.getPartLimit(sub, 'prac');
     const full = sub.cq + sub.mcq + sub.prac;
 
     let passCount = 0;
@@ -1948,15 +1999,15 @@ Object.assign(App, {
       </div>
       <div class="bg-indigo-500/10 border border-indigo-500/20 p-2.5 rounded-xl">
         <div class="text-slate-500 text-[10px]">লিখিত/CQ লিমিট</div>
-        <div class="font-extrabold text-indigo-800 dark:text-indigo-300">${sub.cq > 0 ? `পূর্ণমান: ${sub.cq} | পাস: ${cqPass}` : 'প্রযোজ্য নয়'}</div>
+        <div class="font-extrabold text-indigo-800 dark:text-indigo-300">${sub.cq > 0 ? `পূর্ণমান: ${sub.cq} | পাস: ${this.partPassText(sub, 'cq')}` : 'প্রযোজ্য নয়'}</div>
       </div>
       <div class="bg-violet-500/10 border border-violet-500/20 p-2.5 rounded-xl">
         <div class="text-slate-500 text-[10px]">MCQ/ব্যাকরণ লিমিট</div>
-        <div class="font-extrabold text-violet-800 dark:text-violet-300">${sub.mcq > 0 ? `পূর্ণমান: ${sub.mcq} | পাস: ${mcqPass}` : 'প্রযোজ্য নয়'}</div>
+        <div class="font-extrabold text-violet-800 dark:text-violet-300">${sub.mcq > 0 ? `পূর্ণমান: ${sub.mcq} | পাস: ${this.partPassText(sub, 'mcq')}` : 'প্রযোজ্য নয়'}</div>
       </div>
       <div class="bg-teal-500/10 border border-teal-500/20 p-2.5 rounded-xl">
         <div class="text-slate-500 text-[10px]">ব্যবহারিক লিমিট</div>
-        <div class="font-extrabold text-teal-800 dark:text-teal-300">${sub.prac > 0 ? `পূর্ণমান: ${sub.prac} | পাস: ${pracPass}` : 'প্রযোজ্য নয়'}</div>
+        <div class="font-extrabold text-teal-800 dark:text-teal-300">${sub.prac > 0 ? `পূর্ণমান: ${sub.prac} | পাস: ${this.partPassText(sub, 'prac')}` : 'প্রযোজ্য নয়'}</div>
       </div>
       <div class="bg-emerald-500/15 border border-emerald-500/30 p-2.5 rounded-xl">
         <div class="text-emerald-700 dark:text-emerald-300 text-[10px] font-bold">উত্তীর্ণ (Pass)</div>
@@ -1966,6 +2017,7 @@ Object.assign(App, {
         <div class="text-rose-700 dark:text-rose-300 text-[10px] font-bold">অকৃতকার্য (Fail)</div>
         <div class="font-extrabold text-lg text-rose-600 dark:text-rose-300">${failCount} জন <span class="text-[10px] font-normal">/ ${enteredCount}</span></div>
       </div>
+      ${this.getEffectivePartRule(sub) !== 'separate' ? `<div class="col-span-full bg-amber-500/10 border border-amber-500/30 p-2.5 rounded-xl text-[11px] font-bold text-amber-800 dark:text-amber-300">🎯 পাস পদ্ধতি: ${this.partRuleTextBn(this._partMax(sub), this.getEffectivePartRule(sub))}</div>` : ''}
       ${sub.pairGroup ? `<div class="col-span-full bg-sky-500/10 border border-sky-500/30 p-2.5 rounded-xl text-[11px] font-bold text-sky-800 dark:text-sky-300">${this.pairRuleTextBn(sub)}</div>` : ''}
     `;
   },
@@ -1988,9 +2040,9 @@ Object.assign(App, {
       return;
     }
 
-    const cqPass = this.getPassMarkLimit(sub.cq);
-    const mcqPass = this.getPassMarkLimit(sub.mcq);
-    const pracPass = this.getPassMarkLimit(sub.prac);
+    const cqPass = this.getPartLimit(sub, 'cq');
+    const mcqPass = this.getPartLimit(sub, 'mcq');
+    const pracPass = this.getPartLimit(sub, 'prac');
 
     const header = this.buildPrintSchoolHeader(
       `বিষয়ভিত্তিক ফাঁকা নম্বর সংগ্রহ শিট (শিক্ষক কপি) — ${EXAM_LABELS_BN[exam]} ${this.session}<br/>
@@ -2038,9 +2090,9 @@ Object.assign(App, {
               <th style="position:static;">রোল</th>
               <th style="position:static;">ইউনিক আইডি</th>
               <th style="position:static;">শিক্ষার্থীর নাম</th>
-              <th style="position:static;">লিখিত (পূর্ণমান:${sub.cq} | পাস:${cqPass})</th>
-              <th style="position:static;">MCQ/ব্যাকরণ (পূর্ণমান:${sub.mcq} | পাস:${mcqPass})</th>
-              <th style="position:static;">ব্যবহারিক (পূর্ণমান:${sub.prac} | পাস:${pracPass})</th>
+              <th style="position:static;">লিখিত (পূর্ণমান:${sub.cq} | পাস:${this.partPassText(sub, 'cq')})</th>
+              <th style="position:static;">MCQ/ব্যাকরণ (পূর্ণমান:${sub.mcq} | পাস:${this.partPassText(sub, 'mcq')})</th>
+              <th style="position:static;">ব্যবহারিক (পূর্ণমান:${sub.prac} | পাস:${this.partPassText(sub, 'prac')})</th>
               <th style="position:static;">প্রাপ্ত মোট</th>
               <th style="position:static;">শিক্ষকের স্বাক্ষর</th>
             </tr>
@@ -2077,9 +2129,9 @@ Object.assign(App, {
       return;
     }
 
-    const cqPass = this.getPassMarkLimit(sub.cq);
-    const mcqPass = this.getPassMarkLimit(sub.mcq);
-    const pracPass = this.getPassMarkLimit(sub.prac);
+    const cqPass = this.getPartLimit(sub, 'cq');
+    const mcqPass = this.getPartLimit(sub, 'mcq');
+    const pracPass = this.getPartLimit(sub, 'prac');
 
     const rows = list.map(s => {
       const mkId = `${this.session}_${exam}_${s.uid}_${sub.code}`;
@@ -2132,9 +2184,9 @@ Object.assign(App, {
             <th>রোল</th>
             <th>ইউনিক আইডি</th>
             <th>শিক্ষার্থীর নাম</th>
-            <th>লিখিত (সর্বোচ্চ: ${sub.cq} | পাস: ${cqPass})</th>
-            <th>MCQ (সর্বোচ্চ: ${sub.mcq} | পাস: ${mcqPass})</th>
-            <th>ব্যবহারিক (সর্বোচ্চ: ${sub.prac} | পাস: ${pracPass})</th>
+            <th>লিখিত (সর্বোচ্চ: ${sub.cq} | পাস: ${this.partPassText(sub, 'cq')})</th>
+            <th>MCQ (সর্বোচ্চ: ${sub.mcq} | পাস: ${this.partPassText(sub, 'mcq')})</th>
+            <th>ব্যবহারিক (সর্বোচ্চ: ${sub.prac} | পাস: ${this.partPassText(sub, 'prac')})</th>
             <th>প্রাপ্ত মোট (${sub.cq + sub.mcq + sub.prac})</th>
             <th>গ্রেড ও স্ট্যাটাস</th>
           </tr>
@@ -2181,6 +2233,7 @@ Object.assign(App, {
       const prac = tr.querySelector('.mk-prac').value;
       const res = this.evaluateSubjectMark(sub, cq, mcq, prac);
       const anyVal = cq !== '' || mcq !== '' || prac !== '';
+      this._paintGroupedParts(tr, 'mk', sub, res, anyVal);
       tr.querySelector('.mk-total').textContent = anyVal ? res.total : '-';
       if (!anyVal) {
         tr.querySelector('.mk-lg').innerHTML = '<span class="text-slate-400">এন্ট্রি হয়নি</span>';
@@ -2199,6 +2252,7 @@ Object.assign(App, {
       const prac = tr.querySelector('.smk-prac').value;
       const res = this.evaluateSubjectMark(sub, cq, mcq, prac);
       const anyVal = cq !== '' || mcq !== '' || prac !== '';
+      this._paintGroupedParts(tr, 'smk', sub, res, anyVal);
       tr.querySelector('.smk-total').textContent = anyVal ? res.total : '-';
       if (!anyVal) {
         tr.querySelector('.smk-lg').innerHTML = '-';
@@ -2296,9 +2350,9 @@ Object.assign(App, {
       const res = this.evaluateSubjectMark(sub, saved.cq, saved.mcq, saved.prac);
       const isOpt = sub.isOptionalAllowed && this.getStudentOptionalCode(stu) === sub.code;
 
-      const cqPass = this.getPassMarkLimit(sub.cq);
-      const mcqPass = this.getPassMarkLimit(sub.mcq);
-      const pracPass = this.getPassMarkLimit(sub.prac);
+      const cqPass = this.getPartLimit(sub, 'cq');
+      const mcqPass = this.getPartLimit(sub, 'mcq');
+      const pracPass = this.getPartLimit(sub, 'prac');
 
       return `
         <tr data-subid="${sub.id}" data-subcode="${sub.code}">
@@ -2308,7 +2362,7 @@ Object.assign(App, {
             ${isOpt ? '<span class="bg-amber-500/20 text-amber-700 px-1.5 py-0.5 rounded text-[10px] font-bold ml-1">৪র্থ বিষয়</span>' : ''}
           </td>
           <td class="text-center text-[11px] font-semibold text-slate-500">
-            লিখিত:${sub.cq}(${cqPass}) | MCQ:${sub.mcq}(${mcqPass}) | Prac:${sub.prac}(${pracPass})
+            লিখিত:${sub.cq}(${this.partPassText(sub, 'cq')}) | MCQ:${sub.mcq}(${this.partPassText(sub, 'mcq')}) | Prac:${sub.prac}(${this.partPassText(sub, 'prac')})
           </td>
           <td class="text-center">
             <input type="number" min="0" max="${sub.cq}" data-max="${sub.cq}" data-pass="${cqPass}" data-label="${sub.name} লিখিত" value="${saved.cq}"
@@ -2444,7 +2498,7 @@ Object.assign(App, {
     const lim = v => this.getPassMarkLimit(v);
     const names = members.map(x => x.name).join(' + ');
     if (rule === 'each') {
-      return `${name} (${names}) একটি ব্লক — সমন্বিত একটি GP/গ্রেড। তবে প্রতিটি বিষয়ে আলাদাভাবে পাস করতে হবে; কোনো একটিতে ফেল করলে পুরো ${name} ফেল।`;
+      return `${name} (${names}) একটি ব্লক — সমন্বিত একটি GP/গ্রেড। তবে প্রতিটি বিষয়ে আলাদাভাবে পাস করতে হবে (প্রতিটির লিখিত/MCQ/ব্যবহারিক তার নিজস্ব পাস-পদ্ধতিতে); কোনো একটিতে ফেল করলে পুরো ${name} ফেল।`;
     }
     if (rule === 'partwise' && (mMcq > 0 || mPrac > 0)) {
       return `${name} (${names}) একটি সমন্বিত বিষয়: লিখিত যোগফল ${mCq}-এ কমপক্ষে ${lim(mCq)}` +
@@ -2460,6 +2514,109 @@ Object.assign(App, {
     const classes = members[0].classes || [];
     const ctxGroups = classes.some(c => ['6', '7', '8'].includes(String(c))) ? ['General'] : ['Science', 'Humanities', 'Business Studies'];
     return ctxGroups.map(g => ({ group: g, count: members.filter(m => m.group === 'ALL' || m.group === g).length }));
+  },
+
+  /* ---------- অংশ-পর্যায়ের পাস-পদ্ধতি: লিখিত / MCQ / ব্যবহারিক আলাদা না সমন্বয়ে ---------- */
+  /** বিষয়ে সংরক্ষিত পদ্ধতি (পুরোনো ডাটায় না থাকলে আগের মতোই "আলাদা আলাদা") */
+  getPartRule(sub) { return sub && PART_RULES[sub.partRule] ? sub.partRule : 'separate'; },
+
+  /** আসলে কার্যকর পদ্ধতি: ব্লকের সদস্য হলে শুধু "প্রতিটিতে আলাদা পাস" ব্লকে বিষয়ের নিজস্ব পদ্ধতি চলে;
+   *  অংশভিত্তিক/সমন্বিত-মোট ব্লকে ব্লকের নিয়মই চূড়ান্ত, তাই সেখানে আগের মতো "আলাদা আলাদা" ধরা হয়। */
+  getEffectivePartRule(sub) {
+    if (!sub) return 'separate';
+    if (sub.pairGroup && this.getBlockRule(sub) !== 'each') return 'separate';
+    return this.getPartRule(sub);
+  },
+  _partMax(sub) { return { cq: this._n(sub.cq), mcq: this._n(sub.mcq), prac: this._n(sub.prac) }; },
+
+  /** পদ্ধতি অনুযায়ী অংশের গ্রুপ (শুধু যে অংশের পূর্ণমান ০-এর বেশি) */
+  getPartGroups(sub, rule) {
+    const mx = this._partMax(sub);
+    const r = PART_RULES[rule] ? rule : this.getEffectivePartRule(sub);
+    return PART_RULES[r].groups.map(g => g.filter(p => mx[p] > 0)).filter(g => g.length);
+  },
+
+  /** কোনো অংশে আলাদা ন্যূনতম পাস-নম্বর (সমন্বয়ের গ্রুপে থাকলে আলাদা সীমা নেই = ০) */
+  getPartLimit(sub, part) {
+    const mx = this._partMax(sub);
+    const g = this.getPartGroups(sub).find(x => x.includes(part));
+    return g && g.length > 1 ? 0 : this.getPassMarkLimit(mx[part]);
+  },
+  /** এন্ট্রি-স্ক্রিনের লেবেলে দেখানোর লেখা: সংখ্যা, অথবা সমন্বয়ে হলে "সমন্বয়ে" */
+  partPassText(sub, part) {
+    const g = this.getPartGroups(sub).find(x => x.includes(part));
+    return g && g.length > 1 ? 'সমন্বয়ে' : this.getPassMarkLimit(this._partMax(sub)[part]);
+  },
+
+  /** একটি বিষয়ের (অংশ-পদ্ধতি অনুযায়ী) পাস/ফেল মূল্যায়ন। নম্বর পূর্ণমানে ছেঁটে ধরা হয়। */
+  evaluatePartRule(sub, cq, mcq, prac) {
+    const mx = this._partMax(sub);
+    const val = {
+      cq: Math.min(mx.cq, this._n(cq)),
+      mcq: Math.min(mx.mcq, this._n(mcq)),
+      prac: Math.min(mx.prac, this._n(prac))
+    };
+    const flags = { cq: true, mcq: true, prac: true };
+    const failed = [];
+    this.getPartGroups(sub).forEach(g => {
+      const full = g.reduce((a, p) => a + mx[p], 0);
+      const got = g.reduce((a, p) => a + val[p], 0);
+      const ok = got >= this.getPassMarkLimit(full);
+      g.forEach(p => { flags[p] = ok; });
+      if (!ok) failed.push(g.length > 1 ? `${g.map(p => PART_NAMES_BN[p]).join('+')} সমন্বিত` : PART_NAMES_BN[g[0]]);
+    });
+    const total = val.cq + val.mcq + val.prac;
+    return {
+      passed: failed.length === 0, cqPass: flags.cq, mcqPass: flags.mcq, pracPass: flags.prac,
+      failReason: failed.join(', '), total, full: mx.cq + mx.mcq + mx.prac
+    };
+  },
+
+  /** পদ্ধতির বর্ণনা (কনফিগ স্ক্রিন, এন্ট্রি ব্যানার ও লাইভ প্রিভিউয়ে) — max = {cq, mcq, prac} */
+  partRuleTextBn(max, rule) {
+    const mx = { cq: this._n(max.cq), mcq: this._n(max.mcq), prac: this._n(max.prac) };
+    const groups = PART_RULES[PART_RULES[rule] ? rule : 'separate'].groups.map(g => g.filter(p => mx[p] > 0)).filter(g => g.length);
+    if (!groups.length) return '';
+    const bits = groups.map(g => {
+      const full = g.reduce((a, p) => a + mx[p], 0);
+      const lim = this.getPassMarkLimit(full);
+      return g.length > 1
+        ? `${g.map(p => PART_NAMES_BN[p]).join(' + ')} মিলিয়ে ${full}-এ কমপক্ষে ${lim} (সমন্বয়ে)`
+        : `${PART_NAMES_BN[g[0]]} ${full}-এ কমপক্ষে ${lim} (আলাদা)`;
+    });
+    return bits.join('; ') + (groups.length > 1 ? ' — সব শর্ত পূরণ হলেই পাস।' : ' পেলে পাস।');
+  },
+
+  /** লাইভ ফর্ম: নতুন বিষয় যোগের ফর্মে পদ্ধতির প্রিভিউ */
+  onPartRuleFormChange() {
+    const g = id => Number(document.getElementById(id)?.value) || 0;
+    const rule = document.getElementById('sub-partrule')?.value || 'separate';
+    const h = document.getElementById('sub-partrule-hint');
+    if (h) h.textContent = this.partRuleTextBn({ cq: g('sub-cq'), mcq: g('sub-mcq'), prac: g('sub-prac') }, rule);
+  },
+
+  _partRuleOptions(sel) {
+    return Object.keys(PART_RULES).map(k => `<option value="${k}" ${k === sel ? 'selected' : ''}>${PART_RULES[k].label}</option>`).join('');
+  },
+
+  /** কোনো বিষয়ে পদ্ধতি বসানো (নতুন অবজেক্ট; পুরোনোটি বদলায় না) */
+  _withPartRule(sub, rule) {
+    return { ...sub, classes: [...sub.classes], cfgV: 2, partRule: PART_RULES[rule] ? rule : 'separate' };
+  },
+
+  /** জীবন্ত রঙ: সমন্বয়ের গ্রুপে থাকা অংশগুলো একসাথে ফেল হলে লাল দেখানো */
+  _paintGroupedParts(tr, prefix, sub, res, anyVal) {
+    if (!tr || !sub) return;
+    this.getPartGroups(sub).forEach(g => {
+      if (g.length < 2) return;
+      g.forEach(p => {
+        const el = tr.querySelector(`.${prefix}-${p}`);
+        if (!el) return;
+        const bad = !!(anyVal && res && res[p + 'Pass'] === false);
+        el.classList.toggle('border-rose-500', bad);
+        el.classList.toggle('text-rose-600', bad);
+      });
+    });
   },
 
   /* ---------- সারণি রেন্ডার (এডিটযোগ্য) ---------- */
@@ -2478,6 +2635,7 @@ Object.assign(App, {
         ? `<span class="bg-blue-100 text-blue-800 px-1.5 py-0.5 rounded text-[10px] font-bold ml-1">🧩 ${esc(this.getBlockName(s))} • ${BLOCK_RULES[this.getBlockRule(s)].label}</span>`
         : '';
       const grp = `${GROUP_LABELS_BN[s.group] || esc(s.group)} ${blk}`;
+      const blockLocked = !!(s.pairGroup && this.getBlockRule(s) !== 'each');      // ব্লকের নিয়মই চূড়ান্ত
       if (s.id === editId) {
         const inp = (id, v) => `<input type="number" id="${id}" min="0" max="100" value="${v}" oninput="App.onCfgEditInput()" onkeydown="if(event.key==='Enter'){event.preventDefault();App.saveEditSubject();}" class="modern-input text-center w-16 px-1 font-extrabold" />`;
         return `
@@ -2490,6 +2648,10 @@ Object.assign(App, {
             <td class="text-center">${inp('cfg-e-mcq', s.mcq)}<div id="cfg-e-mcqp" class="text-[10px] text-slate-500"></div></td>
             <td class="text-center">${inp('cfg-e-prac', s.prac)}<div id="cfg-e-pracp" class="text-[10px] text-slate-500"></div></td>
             <td id="cfg-e-total" class="text-center font-extrabold text-blue-700">${s.cq + s.mcq + s.prac}</td>
+            <td class="min-w-[15rem]">${blockLocked
+              ? '<span class="text-[10px] text-slate-500">ব্লকের নিয়ম প্রযোজ্য (ব্লক বিল্ডারে বদলান)</span>'
+              : `<select id="cfg-e-rule" onchange="App.onCfgEditInput()" class="modern-input w-full text-[11px] font-bold">${this._partRuleOptions(this.getPartRule(s))}</select>
+                 <div id="cfg-e-rulehint" class="text-[10px] text-sky-800 dark:text-sky-300 font-semibold mt-1"></div>`}</td>
             <td class="text-center whitespace-nowrap">
               <button onclick="App.saveEditSubject()" class="bg-emerald-600 text-white font-bold px-2.5 py-1 rounded-lg">✔ সেভ</button>
               <button onclick="App.cancelEditSubject()" class="bg-slate-300 text-slate-800 font-bold px-2.5 py-1 rounded-lg ml-1">✕ বাতিল</button>
@@ -2502,10 +2664,13 @@ Object.assign(App, {
           <td class="font-semibold">${esc(s.name)}</td>
           <td class="text-center">${esc(s.classes.join(', '))}</td>
           <td>${grp}</td>
-          <td class="text-center">${s.cq} (পাস: ${this.getPassMarkLimit(s.cq)})</td>
-          <td class="text-center">${s.mcq} (পাস: ${this.getPassMarkLimit(s.mcq)})</td>
-          <td class="text-center">${s.prac} (পাস: ${this.getPassMarkLimit(s.prac)})</td>
+          <td class="text-center">${s.cq} (পাস: ${this.partPassText(s, 'cq')})</td>
+          <td class="text-center">${s.mcq} (পাস: ${this.partPassText(s, 'mcq')})</td>
+          <td class="text-center">${s.prac} (পাস: ${this.partPassText(s, 'prac')})</td>
           <td class="text-center font-extrabold text-blue-700">${s.cq + s.mcq + s.prac}</td>
+          <td class="text-[11px]">${blockLocked
+            ? '<span class="text-slate-500">ব্লকের নিয়ম প্রযোজ্য</span>'
+            : `<span class="inline-block px-1.5 py-0.5 rounded font-bold ${this.getPartRule(s) === 'separate' ? 'bg-slate-100 text-slate-700 dark:bg-slate-700 dark:text-slate-200' : 'bg-amber-100 text-amber-800'}">${PART_RULES[this.getPartRule(s)].short}</span>`}</td>
           <td class="text-center whitespace-nowrap">
             <button data-sid="${esc(s.id)}" onclick="App.startEditSubject(this.dataset.sid)" class="text-blue-600 font-bold hover:underline">✏️ এডিট</button>
             <button data-sid="${esc(s.id)}" onclick="App.deleteSubject(this.dataset.sid)" class="text-rose-500 font-bold hover:underline ml-2">মুছুন</button>
@@ -2513,7 +2678,21 @@ Object.assign(App, {
         </tr>`;
     }).join('');
 
+    const PB = this._prBulk || (this._prBulk = { range: 'all', rule: 'cq_mcq' });
     box.innerHTML = `
+      <div class="flex flex-wrap items-end gap-2 text-xs bg-amber-50/70 dark:bg-slate-800/50 p-3 rounded-xl border border-amber-200 dark:border-slate-700 mb-3">
+        <div class="basis-full">
+          <div class="font-extrabold text-amber-900 dark:text-amber-300">🎯 লিখিত / MCQ / ব্যবহারিক — পাস পদ্ধতি</div>
+          <p class="text-[11px] text-slate-600 dark:text-slate-300">প্রতিটি বিষয়ের সারিতে ✏️ এডিট চেপে "পাস পদ্ধতি" বাছুন: অংশগুলো <b>আলাদা আলাদা</b> পাস করতে হবে, নাকি <b>মিলিয়ে (সমন্বয়ে)</b> ৩৩% হলেই চলবে। অনেক বিষয়ে একই পদ্ধতি দিতে চাইলে নিচের বাক্স ব্যবহার করুন।</p>
+        </div>
+        <select id="pr-bulk-range" onchange="App._prBulk.range = this.value" class="modern-input font-bold">
+          <option value="all" ${PB.range === 'all' ? 'selected' : ''}>সব শ্রেণীর সব বিষয়</option>
+          <option value="6-7-8" ${PB.range === '6-7-8' ? 'selected' : ''}>৬ষ্ঠ - ৮ম শ্রেণীর বিষয়</option>
+          <option value="9-10" ${PB.range === '9-10' ? 'selected' : ''}>৯ম - ১০ম শ্রেণীর বিষয়</option>
+        </select>
+        <select id="pr-bulk-rule" onchange="App._prBulk.rule = this.value" class="modern-input font-bold min-w-[16rem]">${this._partRuleOptions(PB.rule)}</select>
+        <button onclick="App.applyPartRuleBulk()" class="bg-amber-600 hover:bg-amber-500 text-white font-bold px-3.5 py-2 rounded-xl">একসাথে প্রয়োগ করুন</button>
+      </div>
       <table class="w-full text-xs border-collapse formal-table">
         <thead>
           <tr>
@@ -2525,6 +2704,7 @@ Object.assign(App, {
             <th>MCQ (পাস)</th>
             <th>ব্যবহারিক (পাস)</th>
             <th>মোট পূর্ণমান</th>
+            <th>পাস পদ্ধতি</th>
             <th>অ্যাকশন</th>
           </tr>
         </thead>
@@ -2550,14 +2730,41 @@ Object.assign(App, {
     this.renderSubjectConfigTable(true);
   },
 
+  /** একাধিক বিষয়ে একসাথে একই পাস-পদ্ধতি বসানো */
+  async applyPartRuleBulk() {
+    const PB = this._prBulk || { range: 'all', rule: 'separate' };
+    const range = document.getElementById('pr-bulk-range')?.value || PB.range;
+    const rule = document.getElementById('pr-bulk-rule')?.value || PB.rule;
+    if (!PART_RULES[rule]) return this.toast('একটি পাস পদ্ধতি বেছে নিন।', 'error');
+    const targets = this.subjects.filter(s => range === 'all' || this._clsKey(s) === range);
+    if (!targets.length) return this.toast('এই শ্রেণী-পরিসরে কোনো বিষয় নেই।', 'error');
+    const changed = targets.filter(s => this.getPartRule(s) !== rule);
+    if (!changed.length) return this.toast('সব বিষয়ে এই পদ্ধতিই আগে থেকে আছে।');
+    const msg = `${changed.length}টি বিষয়ে পাস পদ্ধতি হবে:\n"${PART_RULES[rule].label}"\n\n` +
+      'আগে থেকে নম্বর দেওয়া থাকলে ফলাফল নতুন নিয়মে হিসাব হবে (নম্বর বদলাবে না)। ' +
+      'যে বিষয়গুলো "অংশভিত্তিক" বা "সমন্বিত মোট" ব্লকের সদস্য, সেখানে ব্লকের নিয়মই চলবে।\n\nচালিয়ে যাবেন?';
+    if (!(await this.confirmBox(msg, { title: 'পাস পদ্ধতি একসাথে প্রয়োগ', icon: '🎯', confirmText: 'হ্যাঁ, প্রয়োগ করুন' }))) return;
+    if (!(await this.checkAdminPin())) return;
+    await this.db.bulkPut('subjects', changed.map(s => this._withPartRule(s, rule)));
+    await this._afterSubjectChange();
+    this.toast(`${changed.length}টি বিষয়ে পাস পদ্ধতি বদলানো হয়েছে।`);
+  },
+
   /** এডিট-সারিতে টাইপ করার সময় মোট ও পাস-মার্ক লাইভ দেখানো */
   onCfgEditInput() {
     const v = id => { const x = Number(document.getElementById(id)?.value); return Number.isFinite(x) && x > 0 ? x : 0; };
     const cq = v('cfg-e-cq'), mcq = v('cfg-e-mcq'), prac = v('cfg-e-prac');
     const t = document.getElementById('cfg-e-total'); if (t) t.textContent = cq + mcq + prac;
-    [['cfg-e-cqp', cq], ['cfg-e-mcqp', mcq], ['cfg-e-pracp', prac]].forEach(([id, val]) => {
-      const el = document.getElementById(id); if (el) el.textContent = val > 0 ? `পাস: ${this.getPassMarkLimit(val)}` : '';
+    const ruleSel = document.getElementById('cfg-e-rule');
+    const ruleKey = ruleSel ? ruleSel.value : 'separate';
+    const grp = PART_RULES[PART_RULES[ruleKey] ? ruleKey : 'separate'].groups.map(g => g.filter(p => ({ cq, mcq, prac })[p] > 0)).filter(g => g.length);
+    [['cfg-e-cqp', cq, 'cq'], ['cfg-e-mcqp', mcq, 'mcq'], ['cfg-e-pracp', prac, 'prac']].forEach(([id, val, part]) => {
+      const el = document.getElementById(id); if (!el) return;
+      const g = grp.find(x => x.includes(part));
+      el.textContent = val <= 0 ? '' : (g && g.length > 1 ? 'সমন্বয়ে' : `পাস: ${this.getPassMarkLimit(val)}`);
     });
+    const hint = document.getElementById('cfg-e-rulehint');
+    if (hint) hint.textContent = this.partRuleTextBn({ cq, mcq, prac }, ruleKey);
   },
 
   /** কোনো বিষয়ের (শ্রেণী ও বিভাগ অনুযায়ী) সংরক্ষিত নম্বর এন্ট্রিগুলো */
@@ -2585,16 +2792,19 @@ Object.assign(App, {
     if (cq + mcq + prac <= 0) return this.toast('অন্তত একটি অংশে পূর্ণমান ০-এর বেশি দিতে হবে।', 'error');
 
     const marksChanged = cq !== sub.cq || mcq !== sub.mcq || prac !== sub.prac;
-    const nothing = !marksChanged && name === sub.name;
+    const ruleEl = document.getElementById('cfg-e-rule');
+    const rule = (ruleEl && !ruleEl.disabled && PART_RULES[ruleEl.value]) ? ruleEl.value : this.getPartRule(sub);
+    const ruleChanged = rule !== this.getPartRule(sub);
+    const nothing = !marksChanged && !ruleChanged && name === sub.name;
     if (nothing) { this.cancelEditSubject(); return; }
 
     // নম্বর এন্ট্রি আগে থেকে থাকলে প্রভাব জানিয়ে অনুমতি নেওয়া
     let toCap = [];
-    if (marksChanged) {
+    if (marksChanged || ruleChanged) {
       const affected = this._marksAffectedBy(sub);
-      toCap = affected.filter(m => this._n(m.cq) > cq || this._n(m.mcq) > mcq || this._n(m.prac) > prac);
+      toCap = marksChanged ? affected.filter(m => this._n(m.cq) > cq || this._n(m.mcq) > mcq || this._n(m.prac) > prac) : [];
       if (affected.length) {
-        const msg = `এই বিষয়ে ${affected.length}টি নম্বর এন্ট্রি আগে থেকেই আছে। মানবন্টন বদলালে ফলাফল ও গ্রেড নতুন নিয়মে হিসাব হবে (আগের নম্বর নিজে নিজে বদলাবে না)।` +
+        const msg = `এই বিষয়ে ${affected.length}টি নম্বর এন্ট্রি আগে থেকেই আছে। মানবন্টন বা পাস পদ্ধতি বদলালে ফলাফল ও গ্রেড নতুন নিয়মে হিসাব হবে (আগের নম্বর নিজে নিজে বদলাবে না)।` +
           (toCap.length ? `\n\n⚠ ${toCap.length}টি এন্ট্রির নম্বর নতুন পূর্ণমানের চেয়ে বেশি — চালিয়ে গেলে সেগুলো নতুন পূর্ণমানে ছেঁটে (কমিয়ে) দেওয়া হবে।` : '') +
           '\n\nচালিয়ে যাবেন?';
         if (!(await this.confirmBox(msg, { title: 'মানবন্টন পরিবর্তন', icon: '⚠️', confirmText: 'হ্যাঁ, পরিবর্তন করুন' }))) return;
@@ -2602,7 +2812,7 @@ Object.assign(App, {
     }
     if (!(await this.checkAdminPin())) return;
 
-    await this.db.put('subjects', { ...sub, classes: [...sub.classes], name, cq, mcq, prac, cfgV: 2 });
+    await this.db.put('subjects', { ...sub, classes: [...sub.classes], name, cq, mcq, prac, partRule: rule, cfgV: 2 });
     if (toCap.length) {
       await this.db.bulkPut('marks', toCap.map(m => ({
         ...m,
@@ -2835,6 +3045,8 @@ Object.assign(App, {
     const cq = parseInt(document.getElementById('sub-cq').value, 10) || 0;
     const mcq = parseInt(document.getElementById('sub-mcq').value, 10) || 0;
     const prac = parseInt(document.getElementById('sub-prac').value, 10) || 0;
+    const ruleSel = document.getElementById('sub-partrule')?.value;
+    const partRule = PART_RULES[ruleSel] ? ruleSel : 'separate';
 
     if (!code || !name) return this.toast('বিষয় কোড ও নাম দিন।', 'error');
     if (cq + mcq + prac <= 0) return this.toast('অন্তত একটি অংশে পূর্ণমান ০-এর বেশি দিতে হবে।', 'error');
@@ -2864,6 +3076,7 @@ Object.assign(App, {
       cq,
       mcq,
       prac,
+      partRule,
       cfgV: 2,
       ...blockPart,
       // শুধু "ঐচ্ছিক / ৪র্থ বিষয়" নির্বাচন করলেই ঐচ্ছিক হবে (আগে ৯ম-১০ম-এর সব কাস্টম বিষয় ভুলবশত ঐচ্ছিক হয়ে হারিয়ে যেত)
@@ -2871,6 +3084,7 @@ Object.assign(App, {
     };
     await this.db.put('subjects', newSub);
     e.target.reset();
+    this.onPartRuleFormChange();
     await this._afterSubjectChange();
     this.toast('নতুন বিষয় সফলভাবে যুক্ত হয়েছে!');
   },
@@ -2965,6 +3179,48 @@ Object.assign(App, {
       ok('ডিফল্ট ইংরেজি: মোট ৩৩%-এর নিচে ফেল', r && !r.passed, r && `passed=${r.passed}`);
       r = run(BASE, marks(0.85));
       ok('ডিফল্ট ৬ষ্ঠ শ্রেণী: সব ৮৫% → GPA 5.00, ৭টি ইউনিট', r && r.passed && r.gpa === 5 && r.compulsoryCount === 7, r && `gpa=${r.gpa}, units=${r.compulsoryCount}`);
+
+      // ৯) অংশ-পাস-পদ্ধতি (লিখিত / MCQ / ব্যবহারিক — আলাদা বা সমন্বয়ে)
+      const withRule = (code, rule, parts) => cloneDefaultSubjects().map(x =>
+        (x.classes.includes('6') && x.group === 'General' && x.code === code) ? { ...x, ...(parts || {}), partRule: rule } : x);
+      const sd = (res, code) => res && res.subDetails.find(d => d.sub.code === code);
+      // গণিত ১০৯ (লিখিত ৭০ + MCQ ৩০): লিখিত ২০, MCQ ৩০ → মোট ৫০/১০০
+      r = run(withRule('109', 'separate'), marks(0.85, { 109: [20, 30, 0] }));
+      ok('আলাদা আলাদা পাস: লিখিত ২০/৭০ হলে ফেল', r && !r.passed && sd(r, '109') && !sd(r, '109').passed && !sd(r, '109').cqPass && sd(r, '109').mcqPass, r && `passed=${r.passed}`);
+      r = run(withRule('109', 'cq_mcq'), marks(0.85, { 109: [20, 30, 0] }));
+      ok('লিখিত+MCQ সমন্বয়ে: মোট ৫০/১০০ হলে পাস (লিখিত কম হলেও)', r && r.passed && sd(r, '109') && sd(r, '109').passed && sd(r, '109').cqPass && sd(r, '109').gp >= 1, r && `passed=${r.passed}`);
+      r = run(withRule('109', 'cq_mcq'), marks(0.85, { 109: [10, 10, 0] }));
+      ok('লিখিত+MCQ সমন্বয়ে: মোট ২০/১০০ হলে ফেল', r && !r.passed && sd(r, '109') && !sd(r, '109').passed && sd(r, '109').gp === 0, r && `passed=${r.passed}`);
+      r = run(withRule('109', 'all'), marks(0.85, { 109: [20, 30, 0] }));
+      ok('সব অংশ সমন্বয়ে: মোট ৫০/১০০ হলে পাস', r && r.passed, r && `passed=${r.passed}`);
+      r = run(withRule('109', 'separate'), marks(0.85, { 109: [30, 0, 0] }));
+      ok('আলাদা আলাদা পাস: MCQ ০/৩০ হলে ফেল (ডিফল্ট আচরণ অপরিবর্তিত)', r && !r.passed, r && `passed=${r.passed}`);
+
+      // ১০) তিন অংশের বিষয় (লিখিত ৫০ + MCQ ২৫ + ব্যবহারিক ২৫) — ICT ১৫৪-কে নমুনায় তিন অংশের করা হয়েছে
+      const P3 = { cq: 50, mcq: 25, prac: 25 };
+      r = run(withRule('154', 'separate', P3), marks(0.85, { 154: [50, 25, 5] }));
+      ok('তিন অংশ, আলাদা: ব্যবহারিক ৫/২৫ হলে ফেল', r && !sd(r, '154').passed && !sd(r, '154').pracPass, r && JSON.stringify(sd(r, '154') && sd(r, '154').passed));
+      r = run(withRule('154', 'cq_mcq', P3), marks(0.85, { 154: [50, 25, 5] }));
+      ok('তিন অংশ, লিখিত+MCQ সমন্বয়ে: ব্যবহারিক আলাদা — ৫/২৫ হলে ফেল', r && !sd(r, '154').passed && sd(r, '154').cqPass && sd(r, '154').mcqPass && !sd(r, '154').pracPass, r && JSON.stringify(sd(r, '154') && sd(r, '154').passed));
+      r = run(withRule('154', 'cq_mcq', P3), marks(0.85, { 154: [20, 10, 25] }));
+      ok('তিন অংশ, লিখিত+MCQ সমন্বয়ে: লিখিত ২০+MCQ ১০=৩০/৭৫ ≥ ২৫ ও ব্যবহারিক পাস → পাস', r && sd(r, '154').passed, r && JSON.stringify(sd(r, '154') && sd(r, '154').passed));
+      r = run(withRule('154', 'cq_prac', P3), marks(0.85, { 154: [20, 5, 25] }));
+      ok('তিন অংশ, লিখিত+ব্যবহারিক সমন্বয়ে: MCQ আলাদা — ৫/২৫ হলে ফেল', r && !sd(r, '154').passed && !sd(r, '154').mcqPass && sd(r, '154').cqPass && sd(r, '154').pracPass, r && JSON.stringify(sd(r, '154') && sd(r, '154').passed));
+      r = run(withRule('154', 'mcq_prac', P3), marks(0.85, { 154: [30, 5, 25] }));
+      ok('তিন অংশ, MCQ+ব্যবহারিক সমন্বয়ে: ৩০/৫০ ও লিখিত ৩০/৫০ → পাস (আলাদা হলে MCQ-তে ফেল হতো)', r && sd(r, '154').passed, r && JSON.stringify(sd(r, '154') && sd(r, '154').passed));
+      r = run(withRule('154', 'all', P3), marks(0.85, { 154: [50, 25, 5] }));
+      ok('তিন অংশ, সব সমন্বয়ে: ৮০/১০০ → পাস', r && sd(r, '154').passed, r && JSON.stringify(sd(r, '154') && sd(r, '154').passed));
+      r = run(withRule('154', 'all', P3), marks(0.85, { 154: [10, 5, 5] }));
+      ok('তিন অংশ, সব সমন্বয়ে: ২০/১০০ → ফেল', r && !sd(r, '154').passed, r && JSON.stringify(sd(r, '154') && sd(r, '154').passed));
+
+      // ১১) "প্রতিটিতে আলাদা পাস" ব্লকে বিষয়ের নিজস্ব অংশ-পদ্ধতি চলে; অন্য ব্লক-নিয়মে ব্লকের নিয়মই চূড়ান্ত
+      const blkWithRule = (blockRule, ruleOf127) => withBlock(['109', '127'], blockRule).map(x => x.code === '127' && x.classes.includes('6') ? { ...x, partRule: ruleOf127 } : x);
+      r = run(blkWithRule('each', 'cq_mcq'), marks(0.85, { 127: [20, 30, 0] }));
+      ok('"প্রতিটিতে আলাদা" ব্লক + বিষয়ে লিখিত+MCQ সমন্বয়: পাস', r && r.passed, r && `passed=${r.passed}`);
+      r = run(blkWithRule('each', 'separate'), marks(0.85, { 127: [20, 30, 0] }));
+      ok('"প্রতিটিতে আলাদা" ব্লক + বিষয়ে আলাদা আলাদা: ফেল', r && !r.passed, r && `passed=${r.passed}`);
+      r = run(blkWithRule('total', 'separate'), marks(0.85, { 127: [20, 30, 0] }));
+      ok('"সমন্বিত মোট" ব্লকে ব্লকের নিয়মই চূড়ান্ত: মোট ৩৩%+ → পাস', r && r.passed, r && `passed=${r.passed}`);
     } catch (err) {
       ok('স্বয়ং-পরীক্ষা চলাকালীন কোনো ত্রুটি হয়নি', false, err && err.message);
     } finally {
@@ -3142,18 +3398,14 @@ Object.assign(App, {
     if (full === 0) {
       passed = false; failReason = 'পূর্ণমান নেই';
     } else if (rule === 'each') {
-      // প্রতিটি বিষয়ে আলাদা পাস আবশ্যক: প্রতিটির লিখিত/MCQ/ব্যবহারিক আলাদাভাবে ৩৩%
+      // প্রতিটি বিষয়ে আলাদা পাস আবশ্যক: প্রতিটি বিষয় তার নিজস্ব "পাস পদ্ধতি" (লিখিত/MCQ/ব্যবহারিক আলাদা বা সমন্বয়ে) অনুযায়ী যাচাই হয়
       const failed = [];
       items.forEach(it => {
-        const s = it.sub;
-        const mx = { cq: this._n(s.cq), mcq: this._n(s.mcq), prac: this._n(s.prac) };
-        const okC = mx.cq === 0 || Math.min(mx.cq, this._n(it.cq)) >= this.getPassMarkLimit(mx.cq);
-        const okM = mx.mcq === 0 || Math.min(mx.mcq, this._n(it.mcq)) >= this.getPassMarkLimit(mx.mcq);
-        const okP = mx.prac === 0 || Math.min(mx.prac, this._n(it.prac)) >= this.getPassMarkLimit(mx.prac);
-        if (!okC) cqPass = false;
-        if (!okM) mcqPass = false;
-        if (!okP) pracPass = false;
-        if (!(okC && okM && okP)) failed.push(s.code);
+        const ev = this.evaluatePartRule(it.sub, it.cq, it.mcq, it.prac);
+        if (!ev.cqPass) cqPass = false;
+        if (!ev.mcqPass) mcqPass = false;
+        if (!ev.pracPass) pracPass = false;
+        if (!ev.passed) failed.push(it.sub.code);
       });
       passed = failed.length === 0;
       failReason = failed.length ? `কোড ${failed.join(', ')} ফেল` : '';
@@ -3595,9 +3847,9 @@ Object.assign(App, {
             const mkId = `${this.session}_${exam}_${uid}_${sub.code}`;
             const saved = this.marks.find(m => m.id === mkId) || { cq: '', mcq: '', prac: '' };
             const ev = this.evaluateSubjectMark(sub, saved.cq, saved.mcq, saved.prac);
-            const cqPass = this.getPassMarkLimit(sub.cq);
-            const mcqPass = this.getPassMarkLimit(sub.mcq);
-            const pracPass = this.getPassMarkLimit(sub.prac);
+            const cqPass = this.getPartLimit(sub, 'cq');
+            const mcqPass = this.getPartLimit(sub, 'mcq');
+            const pracPass = this.getPartLimit(sub, 'prac');
             const isOpt = sub.isOptionalAllowed && this.getStudentOptionalCode(stu) === sub.code;
 
             return `
@@ -3666,6 +3918,7 @@ Object.assign(App, {
     const res = this.evaluateSubjectMark(sub, cq, mcq, prac);
 
     const anyVal = cq !== '' || mcq !== '' || prac !== '';
+    this._paintGroupedParts(tr, 'qmm', sub, res, anyVal);
     tr.querySelector('.qmm-total').textContent = anyVal ? res.total : '-';
     if (!anyVal) {
       tr.querySelector('.qmm-lg').innerHTML = '-';
