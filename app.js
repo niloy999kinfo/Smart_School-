@@ -2589,14 +2589,80 @@ Object.assign(App, {
 
   /** লাইভ ফর্ম: নতুন বিষয় যোগের ফর্মে পদ্ধতির প্রিভিউ */
   onPartRuleFormChange() {
+    this._mountPartRulePicker();
     const g = id => Number(document.getElementById(id)?.value) || 0;
-    const rule = document.getElementById('sub-partrule')?.value || 'separate';
+    const rule = this._pickVal('sub-partrule', 'separate');
     const h = document.getElementById('sub-partrule-hint');
     if (h) h.textContent = this.partRuleTextBn({ cq: g('sub-cq'), mcq: g('sub-mcq'), prac: g('sub-prac') }, rule);
   },
 
   _partRuleOptions(sel) {
     return Object.keys(PART_RULES).map(k => `<option value="${k}" ${k === sel ? 'selected' : ''}>${PART_RULES[k].label}</option>`).join('');
+  },
+
+  /* ---------- পাস পদ্ধতি বাছাইয়ের আধুনিক কার্ড (ড্রপডাউনের বদলে; বাছাইয়ের মান ও নিয়ম আগের হুবহু) ---------- */
+  /** প্রতিটি পদ্ধতির এক লাইনের বর্ণনা (কার্ডের নিচে) */
+  _partRuleDesc(k) {
+    return {
+      separate: 'লিখিত, MCQ, ব্যবহারিক — প্রতিটিতে আলাদা ৩৩%',
+      cq_mcq: 'লিখিত + MCQ মিলিয়ে ৩৩%; ব্যবহারিক আলাদা',
+      cq_prac: 'লিখিত + ব্যবহারিক মিলিয়ে ৩৩%; MCQ আলাদা',
+      mcq_prac: 'MCQ + ব্যবহারিক মিলিয়ে ৩৩%; লিখিত আলাদা',
+      all: 'সব অংশ মিলিয়ে মোট নম্বরে ৩৩%'
+    }[k] || '';
+  },
+
+  /** অংশের গ্রুপগুলো ছোট ছোট রঙিন চিপে আঁকা: সমন্বয়ের অংশগুলো একই ক্যাপসুলে "+" দিয়ে জোড়া থাকে।
+   *  max দিলে শুধু যে অংশের পূর্ণমান ০-এর বেশি সেগুলো দেখায়। */
+  _partRuleViz(rule, max) {
+    const key = PART_RULES[rule] ? rule : 'separate';
+    let groups = PART_RULES[key].groups;
+    if (max) {
+      const f = groups.map(g => g.filter(p => this._n(max[p]) > 0)).filter(g => g.length);
+      if (f.length) groups = f;
+    }
+    return groups.map(g => {
+      const chips = g.map(p => `<span class="pr-chip pr-${p}">${PART_NAMES_BN[p]}</span>`).join('<span class="pr-plus" aria-hidden="true">+</span>');
+      return `<span class="pr-grp${g.length > 1 ? ' pr-grp-join' : ''}">${chips}</span>`;
+    }).join('');
+  },
+
+  /** বাছাই-কার্ডের সারি। name = রেডিও-গ্রুপের নাম; changeJs = বাছাই বদলালে চলবে (inline কোড) */
+  partRulePickerHtml(name, selected, changeJs) {
+    const sel = PART_RULES[selected] ? selected : 'separate';
+    const cards = Object.keys(PART_RULES).map(k => `
+      <label class="pr-opt" title="${this.esc(PART_RULES[k].label)}">
+        <input type="radio" name="${name}" value="${k}" ${k === sel ? 'checked' : ''} onchange="${changeJs}">
+        <span class="pr-card">
+          <span class="pr-check" aria-hidden="true">✓</span>
+          <span class="pr-title">${this.esc(PART_RULES[k].short)}</span>
+          <span class="pr-viz">${this._partRuleViz(k)}</span>
+          <span class="pr-desc">${this._partRuleDesc(k)}</span>
+        </span>
+      </label>`).join('');
+    return `<div class="pr-picker">${cards}</div>`;
+  },
+
+  /** শ্রেণী-পরিসরের মতো অল্প বিকল্পের জন্য সেগমেন্টেড বাছাই */
+  _segPickerHtml(name, items, selected, changeJs) {
+    return `<div class="pr-seg">${items.map(([v, t]) => `
+      <label><input type="radio" name="${name}" value="${v}" ${v === selected ? 'checked' : ''} onchange="${changeJs}"><span>${t}</span></label>`).join('')}</div>`;
+  },
+
+  /** কার্ড/সেগমেন্ট বক্স (id দেওয়া মোড়ক) থেকে বাছাই করা মান পড়া; না পেলে fallback */
+  _pickVal(id, fallback) {
+    const el = document.getElementById(id);
+    if (!el) return fallback;
+    const r = el.querySelector('input[type="radio"]:checked');
+    if (r) return r.value;
+    return (typeof el.value === 'string' && el.value !== '') ? el.value : fallback;
+  },
+
+  /** নতুন-বিষয় ফর্মের পাস-পদ্ধতি কার্ড (index.html-এ খালি বাক্স থাকে; এখানে একবার আঁকা হয়) */
+  _mountPartRulePicker() {
+    const host = document.getElementById('sub-partrule');
+    if (!host || host.querySelector('.pr-picker')) return;
+    host.innerHTML = this.partRulePickerHtml('sub-partrule-r', 'separate', 'App.onPartRuleFormChange()');
   },
 
   /** কোনো বিষয়ে পদ্ধতি বসানো (নতুন অবজেক্ট; পুরোনোটি বদলায় না) */
@@ -2621,6 +2687,8 @@ Object.assign(App, {
 
   /* ---------- সারণি রেন্ডার (এডিটযোগ্য) ---------- */
   renderSubjectConfigTable(force) {
+    this._mountPartRulePicker();
+    if (document.getElementById('sub-partrule-hint') && !document.getElementById('sub-partrule-hint').textContent) this.onPartRuleFormChange();
     const box = document.getElementById('subject-config-table');
     if (!box) return;
     if (this._cfgEditing) {
@@ -2648,15 +2716,23 @@ Object.assign(App, {
             <td class="text-center">${inp('cfg-e-mcq', s.mcq)}<div id="cfg-e-mcqp" class="text-[10px] text-slate-500"></div></td>
             <td class="text-center">${inp('cfg-e-prac', s.prac)}<div id="cfg-e-pracp" class="text-[10px] text-slate-500"></div></td>
             <td id="cfg-e-total" class="text-center font-extrabold text-blue-700">${s.cq + s.mcq + s.prac}</td>
-            <td class="min-w-[15rem]">${blockLocked
-              ? '<span class="text-[10px] text-slate-500">ব্লকের নিয়ম প্রযোজ্য (ব্লক বিল্ডারে বদলান)</span>'
-              : `<select id="cfg-e-rule" onchange="App.onCfgEditInput()" class="modern-input w-full text-[11px] font-bold">${this._partRuleOptions(this.getPartRule(s))}</select>
-                 <div id="cfg-e-rulehint" class="text-[10px] text-sky-800 dark:text-sky-300 font-semibold mt-1"></div>`}</td>
+            <td class="text-[10px] text-slate-500">${blockLocked
+              ? 'ব্লকের নিয়ম প্রযোজ্য (ব্লক বিল্ডারে বদলান)'
+              : '↓ নিচের বাক্সে বাছুন'}</td>
             <td class="text-center whitespace-nowrap">
               <button onclick="App.saveEditSubject()" class="bg-emerald-600 text-white font-bold px-2.5 py-1 rounded-lg">✔ সেভ</button>
               <button onclick="App.cancelEditSubject()" class="bg-slate-300 text-slate-800 font-bold px-2.5 py-1 rounded-lg ml-1">✕ বাতিল</button>
             </td>
-          </tr>`;
+          </tr>${blockLocked ? '' : `
+          <tr class="pr-edit-row">
+            <td colspan="10">
+              <div class="pr-edit-box">
+                <div class="pr-head-title" id="cfg-e-rule-label">🎯 পাস পদ্ধতি (লিখিত / MCQ / ব্যবহারিক)</div>
+                <div id="cfg-e-rule" role="group" aria-labelledby="cfg-e-rule-label">${this.partRulePickerHtml('cfg-e-rule-r', this.getPartRule(s), 'App.onCfgEditInput()')}</div>
+                <div id="cfg-e-rulehint" class="pr-hint"></div>
+              </div>
+            </td>
+          </tr>`}`;
       }
       return `
         <tr>
@@ -2670,7 +2746,7 @@ Object.assign(App, {
           <td class="text-center font-extrabold text-blue-700">${s.cq + s.mcq + s.prac}</td>
           <td class="text-[11px]">${blockLocked
             ? '<span class="text-slate-500">ব্লকের নিয়ম প্রযোজ্য</span>'
-            : `<span class="inline-block px-1.5 py-0.5 rounded font-bold ${this.getPartRule(s) === 'separate' ? 'bg-slate-100 text-slate-700 dark:bg-slate-700 dark:text-slate-200' : 'bg-amber-100 text-amber-800'}">${PART_RULES[this.getPartRule(s)].short}</span>`}</td>
+            : `<span class="pr-viz pr-viz-sm" title="${this.esc(PART_RULES[this.getPartRule(s)].label)}"><span class="sr-only">${PART_RULES[this.getPartRule(s)].short}</span>${this._partRuleViz(this.getPartRule(s), this._partMax(s))}</span>`}</td>
           <td class="text-center whitespace-nowrap">
             <button data-sid="${esc(s.id)}" onclick="App.startEditSubject(this.dataset.sid)" class="text-blue-600 font-bold hover:underline">✏️ এডিট</button>
             <button data-sid="${esc(s.id)}" onclick="App.deleteSubject(this.dataset.sid)" class="text-rose-500 font-bold hover:underline ml-2">মুছুন</button>
@@ -2680,18 +2756,19 @@ Object.assign(App, {
 
     const PB = this._prBulk || (this._prBulk = { range: 'all', rule: 'cq_mcq' });
     box.innerHTML = `
-      <div class="flex flex-wrap items-end gap-2 text-xs bg-amber-50/70 dark:bg-slate-800/50 p-3 rounded-xl border border-amber-200 dark:border-slate-700 mb-3">
-        <div class="basis-full">
-          <div class="font-extrabold text-amber-900 dark:text-amber-300">🎯 লিখিত / MCQ / ব্যবহারিক — পাস পদ্ধতি</div>
-          <p class="text-[11px] text-slate-600 dark:text-slate-300">প্রতিটি বিষয়ের সারিতে ✏️ এডিট চেপে "পাস পদ্ধতি" বাছুন: অংশগুলো <b>আলাদা আলাদা</b> পাস করতে হবে, নাকি <b>মিলিয়ে (সমন্বয়ে)</b> ৩৩% হলেই চলবে। অনেক বিষয়ে একই পদ্ধতি দিতে চাইলে নিচের বাক্স ব্যবহার করুন।</p>
+      <div class="pr-bulk">
+        <div>
+          <div class="pr-head-title">🎯 লিখিত / MCQ / ব্যবহারিক — পাস পদ্ধতি</div>
+          <p class="pr-head-sub">প্রতিটি বিষয়ের সারিতে ✏️ এডিট চেপে "পাস পদ্ধতি" বাছুন: অংশগুলো <b>আলাদা আলাদা</b> পাস করতে হবে, নাকি <b>মিলিয়ে (সমন্বয়ে)</b> ৩৩% হলেই চলবে। অনেক বিষয়ে একই পদ্ধতি দিতে চাইলে নিচের বাক্স ব্যবহার করুন।</p>
         </div>
-        <select id="pr-bulk-range" onchange="App._prBulk.range = this.value" class="modern-input font-bold">
-          <option value="all" ${PB.range === 'all' ? 'selected' : ''}>সব শ্রেণীর সব বিষয়</option>
-          <option value="6-7-8" ${PB.range === '6-7-8' ? 'selected' : ''}>৬ষ্ঠ - ৮ম শ্রেণীর বিষয়</option>
-          <option value="9-10" ${PB.range === '9-10' ? 'selected' : ''}>৯ম - ১০ম শ্রেণীর বিষয়</option>
-        </select>
-        <select id="pr-bulk-rule" onchange="App._prBulk.rule = this.value" class="modern-input font-bold min-w-[16rem]">${this._partRuleOptions(PB.rule)}</select>
-        <button onclick="App.applyPartRuleBulk()" class="bg-amber-600 hover:bg-amber-500 text-white font-bold px-3.5 py-2 rounded-xl">একসাথে প্রয়োগ করুন</button>
+        <div id="pr-bulk-rule" role="group" aria-label="পাস পদ্ধতি">${this.partRulePickerHtml('pr-bulk-rule-r', PB.rule, 'App._prBulk.rule = this.value')}</div>
+        <div class="pr-bulk-bar">
+          <div class="pr-bulk-who">
+            <span>প্রয়োগ হবে:</span>
+            <div id="pr-bulk-range" role="group" aria-label="শ্রেণী-পরিসর">${this._segPickerHtml('pr-bulk-range-r', [['all', 'সব শ্রেণী'], ['6-7-8', '৬ষ্ঠ - ৮ম'], ['9-10', '৯ম - ১০ম']], PB.range, 'App._prBulk.range = this.value')}</div>
+          </div>
+          <button onclick="App.applyPartRuleBulk()" class="bg-amber-600 hover:bg-amber-500 text-white font-bold px-4 py-2 rounded-xl text-xs shadow-sm">একসাথে প্রয়োগ করুন</button>
+        </div>
       </div>
       <table class="w-full text-xs border-collapse formal-table">
         <thead>
@@ -2733,8 +2810,8 @@ Object.assign(App, {
   /** একাধিক বিষয়ে একসাথে একই পাস-পদ্ধতি বসানো */
   async applyPartRuleBulk() {
     const PB = this._prBulk || { range: 'all', rule: 'separate' };
-    const range = document.getElementById('pr-bulk-range')?.value || PB.range;
-    const rule = document.getElementById('pr-bulk-rule')?.value || PB.rule;
+    const range = this._pickVal('pr-bulk-range', PB.range);
+    const rule = this._pickVal('pr-bulk-rule', PB.rule);
     if (!PART_RULES[rule]) return this.toast('একটি পাস পদ্ধতি বেছে নিন।', 'error');
     const targets = this.subjects.filter(s => range === 'all' || this._clsKey(s) === range);
     if (!targets.length) return this.toast('এই শ্রেণী-পরিসরে কোনো বিষয় নেই।', 'error');
@@ -2755,8 +2832,7 @@ Object.assign(App, {
     const v = id => { const x = Number(document.getElementById(id)?.value); return Number.isFinite(x) && x > 0 ? x : 0; };
     const cq = v('cfg-e-cq'), mcq = v('cfg-e-mcq'), prac = v('cfg-e-prac');
     const t = document.getElementById('cfg-e-total'); if (t) t.textContent = cq + mcq + prac;
-    const ruleSel = document.getElementById('cfg-e-rule');
-    const ruleKey = ruleSel ? ruleSel.value : 'separate';
+    const ruleKey = this._pickVal('cfg-e-rule', 'separate');
     const grp = PART_RULES[PART_RULES[ruleKey] ? ruleKey : 'separate'].groups.map(g => g.filter(p => ({ cq, mcq, prac })[p] > 0)).filter(g => g.length);
     [['cfg-e-cqp', cq, 'cq'], ['cfg-e-mcqp', mcq, 'mcq'], ['cfg-e-pracp', prac, 'prac']].forEach(([id, val, part]) => {
       const el = document.getElementById(id); if (!el) return;
@@ -2792,8 +2868,8 @@ Object.assign(App, {
     if (cq + mcq + prac <= 0) return this.toast('অন্তত একটি অংশে পূর্ণমান ০-এর বেশি দিতে হবে।', 'error');
 
     const marksChanged = cq !== sub.cq || mcq !== sub.mcq || prac !== sub.prac;
-    const ruleEl = document.getElementById('cfg-e-rule');
-    const rule = (ruleEl && !ruleEl.disabled && PART_RULES[ruleEl.value]) ? ruleEl.value : this.getPartRule(sub);
+    const pickedRule = this._pickVal('cfg-e-rule', null);
+    const rule = (pickedRule && PART_RULES[pickedRule]) ? pickedRule : this.getPartRule(sub);
     const ruleChanged = rule !== this.getPartRule(sub);
     const nothing = !marksChanged && !ruleChanged && name === sub.name;
     if (nothing) { this.cancelEditSubject(); return; }
@@ -3045,7 +3121,7 @@ Object.assign(App, {
     const cq = parseInt(document.getElementById('sub-cq').value, 10) || 0;
     const mcq = parseInt(document.getElementById('sub-mcq').value, 10) || 0;
     const prac = parseInt(document.getElementById('sub-prac').value, 10) || 0;
-    const ruleSel = document.getElementById('sub-partrule')?.value;
+    const ruleSel = this._pickVal('sub-partrule', 'separate');
     const partRule = PART_RULES[ruleSel] ? ruleSel : 'separate';
 
     if (!code || !name) return this.toast('বিষয় কোড ও নাম দিন।', 'error');

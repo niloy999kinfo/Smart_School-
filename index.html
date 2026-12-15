@@ -805,6 +805,71 @@
       .hdr-row{padding:8px 16px!important}
     }
   </style>
+
+  <!-- পাস পদ্ধতি (লিখিত / MCQ / ব্যবহারিক) — আধুনিক বাছাই-কার্ড স্টাইল। শুধু ধাপ ৪ (বিষয় ও নম্বর বন্টন কনফিগ) -এ ব্যবহৃত -->
+  <style id="pass-rule-picker-style">
+    .pr-picker { display: grid; grid-template-columns: repeat(auto-fit, minmax(148px, 1fr)); gap: 10px; }
+    .pr-opt { position: relative; display: block; min-width: 0; cursor: pointer; }
+    .pr-opt input { position: absolute; opacity: 0; width: 1px; height: 1px; margin: 0; pointer-events: none; }
+    .pr-card { position: relative; display: flex; flex-direction: column; gap: 9px; height: 100%; box-sizing: border-box;
+      padding: 12px 12px 11px; border: 1.5px solid var(--input-border, #c9d6dc); border-radius: 14px;
+      background: var(--card-bg, #fff); transition: border-color .15s ease, box-shadow .15s ease, background-color .15s ease; }
+    .pr-opt:hover .pr-card { border-color: rgb(var(--c-blue-400, 63 171 189)); }
+    .pr-opt input:checked + .pr-card { border-color: rgb(var(--c-blue-600, 24 116 135)); background: rgba(var(--th-rgb, 24,116,135), .07);
+      box-shadow: 0 0 0 3px rgba(var(--th-rgb, 24,116,135), .15); }
+    .pr-opt input:focus-visible + .pr-card { outline: 2px solid #e0b04a; outline-offset: 2px; }
+    .pr-title { padding-right: 24px; font-size: 12.5px; font-weight: 800; line-height: 1.4; color: var(--text-main, #14262e); }
+    .pr-check { position: absolute; top: 10px; right: 10px; width: 18px; height: 18px; border-radius: 50%; display: grid; place-items: center;
+      border: 1.5px solid var(--input-border, #c9d6dc); color: transparent; font-size: 11px; font-weight: 900; line-height: 1;
+      transition: background-color .15s ease, border-color .15s ease, color .15s ease; }
+    .pr-opt input:checked + .pr-card .pr-check { background: rgb(var(--c-blue-600, 24 116 135)); border-color: rgb(var(--c-blue-600, 24 116 135)); color: #fff; }
+    .pr-viz { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; }
+    .pr-grp { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 3px; }
+    .pr-grp-join { padding: 2px; border-radius: 13px; background: rgba(127,127,127,.13); box-shadow: inset 0 0 0 1px rgba(127,127,127,.28); }
+    .pr-chip { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; line-height: 1.55; white-space: nowrap; }
+    .pr-cq   { background: rgba(37,99,235,.13);  color: #1d4ed8; }
+    .pr-mcq  { background: rgba(217,119,6,.16);  color: #b45309; }
+    .pr-prac { background: rgba(5,150,105,.14);  color: #047857; }
+    html.dark .pr-cq   { background: rgba(96,165,250,.18);  color: #93c5fd; }
+    html.dark .pr-mcq  { background: rgba(251,191,36,.18);  color: #fcd34d; }
+    html.dark .pr-prac { background: rgba(52,211,153,.18);  color: #6ee7b7; }
+    .pr-plus { font-size: 11px; font-weight: 800; color: var(--text-muted, #5b707a); }
+    .pr-desc { font-size: 11px; line-height: 1.5; color: var(--text-muted, #5b707a); }
+    .pr-viz-sm .pr-chip { padding: 1px 7px; font-size: 10.5px; }
+    .pr-viz-sm { gap: 4px; }
+
+    .pr-hint { display: flex; align-items: flex-start; gap: 8px; margin: 0; padding: 9px 12px; border-radius: 12px;
+      font-size: 11.5px; font-weight: 600; line-height: 1.6; color: var(--text-main, #14262e);
+      background: rgba(var(--th-rgb, 24,116,135), .08); border: 1px solid rgba(var(--th-rgb, 24,116,135), .2); }
+    .pr-hint::before { content: "i"; flex: none; width: 17px; height: 17px; margin-top: 1px; border-radius: 50%; display: grid; place-items: center;
+      font-size: 11px; font-weight: 800; font-style: italic; font-family: Georgia, serif; color: #fff; background: rgb(var(--c-blue-600, 24 116 135)); }
+    .pr-hint:empty { display: none; }
+
+    .pr-head-title { font-size: 12.5px; font-weight: 800; color: var(--text-main, #14262e); }
+    .pr-head-sub { margin: 2px 0 0; font-size: 11px; line-height: 1.55; color: var(--text-muted, #5b707a); }
+
+    .pr-seg { display: inline-flex; flex-wrap: wrap; gap: 2px; padding: 3px; border-radius: 12px; background: rgba(127,127,127,.14); }
+    .pr-seg label { position: relative; cursor: pointer; }
+    .pr-seg input { position: absolute; opacity: 0; width: 1px; height: 1px; margin: 0; pointer-events: none; }
+    .pr-seg span { display: block; padding: 6px 13px; border-radius: 9px; font-size: 11.5px; font-weight: 700; color: var(--text-muted, #5b707a);
+      transition: background-color .15s ease, color .15s ease; }
+    .pr-seg input:checked + span { background: var(--card-bg, #fff); color: var(--text-main, #14262e); box-shadow: 0 1px 3px rgba(0,0,0,.2); }
+    .pr-seg input:focus-visible + span { outline: 2px solid #e0b04a; outline-offset: 1px; }
+
+    .pr-bulk { display: flex; flex-direction: column; gap: 12px; margin-bottom: 14px; padding: 14px; border-radius: 16px;
+      border: 1px solid var(--card-border, #dde6ea); background: rgba(var(--th-rgb, 24,116,135), .045); }
+    .pr-bulk-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+    .pr-bulk-who { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 11.5px; font-weight: 700; color: var(--text-muted, #5b707a); }
+
+    html .formal-table tbody tr.pr-edit-row, html .formal-table tbody tr.pr-edit-row:hover { background: rgba(245,158,11,.10) !important; }
+    html.dark .formal-table tbody tr.pr-edit-row, html.dark .formal-table tbody tr.pr-edit-row:hover { background: rgba(30,41,59,.7) !important; }
+    .formal-table tr.pr-edit-row > td { border-top-color: transparent; padding: 4px 12px 14px; }
+    /* টেবিল ছোট পর্দায় আড়াআড়ি স্ক্রল হয় — তাই বাছাই-বক্স বাঁ দিকে আটকে থাকে ও পর্দার প্রস্থেই সীমিত */
+    .pr-edit-box { display: flex; flex-direction: column; gap: 10px; position: sticky; left: 0; box-sizing: border-box; width: min(100%, calc(100vw - 64px)); }
+
+    @media (max-width: 520px) { .pr-picker { grid-template-columns: 1fr; } }
+    @media print { .pr-picker, .pr-bulk { display: none !important; } }
+  </style>
 </head>
 <body class="min-h-screen flex flex-col">
   <!-- বুট-কভার: অ্যাপ প্রস্তুত না হওয়া পর্যন্ত ড্যাশবোর্ড ঢাকা থাকে (রিলোডে ড্যাশবোর্ড ঝলকে দেখা যাওয়া বন্ধ)।
@@ -1653,18 +1718,13 @@
               <input type="number" id="sub-prac" value="0" min="0" max="100" required placeholder="ব্যবহারিক" class="modern-input text-center px-1" />
             </div>
             <button type="submit" class="bg-blue-600 text-white font-bold rounded-xl px-3 py-2">+ বিষয় যুক্ত করুন</button>
-            <div class="col-span-2 md:col-span-8 grid grid-cols-1 md:grid-cols-3 gap-2 items-start border-t border-blue-200 dark:border-slate-700 pt-2.5">
+            <div class="col-span-2 md:col-span-8 flex flex-col gap-2.5 border-t border-blue-200 dark:border-slate-700 pt-3">
               <div>
-                <label for="sub-partrule" class="block font-bold text-[11px] text-slate-600 dark:text-slate-300 mb-1">🎯 পাস পদ্ধতি (লিখিত / MCQ / ব্যবহারিক)</label>
-                <select id="sub-partrule" onchange="App.onPartRuleFormChange()" class="modern-input w-full font-bold">
-                  <option value="separate">প্রতিটি অংশে আলাদা পাস (লিখিত, MCQ, ব্যবহারিক আলাদা ৩৩%)</option>
-                  <option value="cq_mcq">লিখিত + MCQ মিলিয়ে সমন্বয়ে পাস (ব্যবহারিক আলাদা)</option>
-                  <option value="cq_prac">লিখিত + ব্যবহারিক মিলিয়ে সমন্বয়ে পাস (MCQ আলাদা)</option>
-                  <option value="mcq_prac">MCQ + ব্যবহারিক মিলিয়ে সমন্বয়ে পাস (লিখিত আলাদা)</option>
-                  <option value="all">সব অংশ মিলিয়ে সমন্বয়ে পাস (মোট নম্বরে ৩৩%)</option>
-                </select>
+                <div class="pr-head-title" id="sub-partrule-label">🎯 পাস পদ্ধতি (লিখিত / MCQ / ব্যবহারিক)</div>
+                <p class="pr-head-sub">অংশগুলো আলাদা আলাদা পাস করতে হবে, নাকি মিলিয়ে (সমন্বয়ে) ৩৩% হলেই চলবে — একটি বেছে নিন।</p>
               </div>
-              <p id="sub-partrule-hint" class="md:col-span-2 text-[11px] text-sky-800 dark:text-sky-300 font-semibold self-end"></p>
+              <div id="sub-partrule" role="group" aria-labelledby="sub-partrule-label"></div>
+              <p id="sub-partrule-hint" class="pr-hint"></p>
             </div>
           </form>
 
@@ -2310,7 +2370,7 @@
         <button type="button" data-mtab="gate" onclick="App.switchTab('gate')"><span class="ic">🚪</span><span>গেট</span></button>
   </nav>
 
-  <script src="app.js?v=6.0"></script>
+  <script src="app.js?v=6.1"></script>
   <!-- নিরাপদ Google লগইন + Drive অটো-ব্যাকআপ (secure-login.js) -->
   <script src="secure-login.js?v=5.7"></script>
   <script>
